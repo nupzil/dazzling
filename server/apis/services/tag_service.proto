@@ -1,0 +1,53 @@
+syntax = "proto3";
+
+package dazzling.services.tag.v1;
+
+import "google/protobuf/empty.proto";
+
+service TagService {
+  // 创建一个新标签
+  rpc CreateTag(CreateTagCommand) returns (google.protobuf.Empty);
+
+  // 更新现有标签
+  rpc UpdateTag(UpdateTagCommand) returns (google.protobuf.Empty);
+
+  // 删除一个标签
+  rpc DeleteTag(DeleteTagCommand) returns (google.protobuf.Empty);
+
+  // 合并多个标签到目标标签
+  rpc MergeTag(MergeTagCommand) returns (google.protobuf.Empty);
+}
+
+// 定义 TagIdentifier 消息，用于唯一标识标签
+// 客户端在发送请求时，必须确保 id 或 name 至少有一个字段被设置。
+message TagIdentifier {
+  optional int64 id = 1;
+  optional string name = 2;
+}
+
+// 创建标签的请求
+message CreateTagCommand {
+  string name = 1; // 标签名字
+}
+
+// 更新标签的请求
+message UpdateTagCommand {
+  // 标签ID或名称，用于唯一标识要更新的标签
+  TagIdentifier tag_identifier = 1;
+  // 标签新的名称
+  string name = 2;
+}
+
+// 删除标签的请求
+message DeleteTagCommand {
+  // 标签ID或名称，用于唯一标识要删除的标签
+  TagIdentifier tag_identifier = 1;
+}
+
+// 合并标签的请求
+message MergeTagCommand {
+  // 目标标签 ID 或名称，合并后的标签
+  TagIdentifier target_tag_identifier = 1;
+  // 要合并的源标签 ID 列表
+  repeated int64 source_tag_ids = 2;
+}

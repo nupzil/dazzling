@@ -1,0 +1,63 @@
+[project]
+name = "dazzling-server"
+version = "0.1.0"
+requires-python = ">= 3.10"
+dependencies = [
+    "pydantic-settings>=2.8.1,<3",
+    "miniopy-async>=1.23.1,<2",
+    "scenedetect>=0.6.6,<0.7",
+    "redis>=6.2.0,<7",
+    "minio>=7.2.15,<8",
+    "psycopg>=3.2.9,<4",
+    "psycopg-binary>=3.2.9,<4",
+    "blurhash>=1.1.4,<2"
+]
+
+[build-system]
+build-backend = "hatchling.build"
+requires = ["hatchling"]
+
+[tool.black]
+line-length = 120
+target-version = ['py311']
+include = '\.py$'
+exclude = "/(__pycache__|migrations|genproto|scripts|apiDocs|templates|\\.pixi|node_modules)/"
+
+
+[tool.pixi.workspace]
+channels = ["conda-forge"]
+platforms = ["osx-arm64", "linux-aarch64"]
+
+[tool.pixi.dependencies]
+pytorch = ">=2.6.0,<3"
+torchvision = ">=0.21.0,<0.22"
+numpy = ">=1.26.4,<2"
+pillow = ">=11.1.0,<12"
+faiss-cpu = ">=1.9.0,<2"
+opencv = ">=4.11.0,<5"
+sqlalchemy = ">=2.0.40,<3"
+python-magic = ">=0.4.27,<0.5"
+fastapi = ">=0.115.12,<0.116"
+apscheduler = ">=3.11.0,<4"
+alembic = ">=1.15.2,<2"
+pydantic = ">=2.11.2,<3"
+imagehash = ">=4.3.2,<5"
+pika = ">=1.3.1,<2"
+aio-pika = ">=9.5.5,<10"
+litestar = ">=2.16.0,<3"
+grpcio = ">=1.71.0,<2"
+grpcio-tools = ">=1.71.0,<2"
+grpcio-health-checking = ">=1.71.0,<2"
+uvicorn = ">=0.35.0,<0.36"
+grpcio-reflection = ">=1.71.0,<2"
+googleapis-common-protos = ">=1.70.0,<2"
+grpcio-status = ">=1.71.0,<2"
+pytz = ">=2025.2,<2026"
+black = ">=25.1.0,<26"
+
+[tool.pixi.tasks]
+start = "./scripts/start.sh"
+lint = "black ."
+upgrade = "alembic upgrade head"
+autogenerate = "alembic revision --autogenerate"
+

@@ -1,0 +1,24 @@
+syntax = "proto3";
+
+package dazzling.services.media.v1;
+
+import "common/enums.proto";
+import "resources/media.proto";
+import "common/pagination.proto";
+
+
+service MediaService {
+  rpc QueryList (MediaListRequest) returns (MediaListResponse);
+}
+
+message MediaListRequest {
+    int32 page = 1;
+    int32 page_size = 2;
+    repeated dazzling.common.enums.v1.MediaType types = 3;
+    repeated int32 tag_ids = 4;
+}
+
+message MediaListResponse {
+  repeated dazzling.resources.media.v1.Media items = 1;
+  dazzling.common.pagination.v1.Pagination pagination = 2;
+}

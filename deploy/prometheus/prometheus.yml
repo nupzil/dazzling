@@ -1,0 +1,19 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: 'openresty'
+    metrics_path: /metrics
+    static_configs:
+      - targets: ['openresty:8080']
+
+  - job_name: 'vector'
+    metrics_path: /metrics
+    static_configs:
+      - targets: ['vector:9598']
+
+  - job_name: 'minio'
+    metrics_path: /minio/metrics/v3/audit
+    static_configs:
+      - targets: ['minio:9000']

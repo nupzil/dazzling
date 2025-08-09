@@ -1,0 +1,15 @@
+syntax = "proto3";
+
+package dazzling.resources.tag.v1;
+
+import "google/protobuf/timestamp.proto";
+
+
+message TagResponse {
+  // 标签的唯一标识符
+  int32 id = 1;
+  // 标签的名称
+  string name = 2;
+  // 标签的创建时间
+  google.protobuf.Timestamp created_at = 3;
+}

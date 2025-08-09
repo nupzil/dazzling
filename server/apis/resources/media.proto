@@ -1,0 +1,115 @@
+syntax = "proto3";
+
+package dazzling.resources.media.v1;
+
+import "common/enums.proto";
+import "google/protobuf/timestamp.proto";
+import "google/protobuf/duration.proto";
+
+
+message MediaIdentifier{
+  optional int64 id = 1;
+  optional string sha1 = 2;
+}
+
+message Media {
+  // @Required:
+  // 全局唯一ID（int64）
+  int64 id = 1;
+  // @required
+  // 媒体类型（枚举值）
+  dazzling.common.enums.v1.MediaType type = 2;
+  // 是否存在与回收站
+  bool is_trashed = 3;
+  // 是否被收藏
+  bool is_favorite = 4;
+  // 媒体描述（默认为空字符）
+  string description = 5;
+  // @required
+  // 入库时间
+  google.protobuf.Timestamp created_at = 6;
+  // @required
+  // 修改时间
+  google.protobuf.Timestamp updated_at = 7;
+  // 放入回收站的时间
+  optional google.protobuf.Timestamp trashed_at = 8;
+
+  // 具体的媒体内容
+  oneof content {
+    Image image = 9;
+    Video video = 10;
+  }
+}
+
+message Image{
+  // 全局唯一ID（int64）
+  int64 id = 1;
+  // 文件 Hash 值
+  string sha1 = 2;
+  // OSS 临时在线地址（3天有效期）
+  string url = 3;
+  // 宽度
+  int32 width = 4;
+  // 高度
+  int32 height = 5;
+  // blurHash（可以用作加载中状态）
+  string blur_hash = 6;
+  // 文件扩展名（带点）
+  string extension = 7;
+  // 文件大小
+  int32 file_size = 8;
+  // 文件名称（可能是无意义的，但是可能会存在作为备注的信息）
+  string file_name = 9;
+  // mimetype
+  string mime_type = 10;
+  // 清晰度质量评分
+  float sharpness_score = 11;
+  // 分辨率（HD、4k）
+  dazzling.common.enums.v1.ResolutionLevel resolution = 12;
+  // 入库时间
+  google.protobuf.Timestamp created_at = 13;
+}
+
+message Video {
+  // 全局唯一ID（int64）
+  int64 id = 1;
+  // 文件 Hash 值
+  string sha1 = 2;
+  // 临时在线地址（3小时有效期）
+  string url = 3;
+  // 宽度
+  int32 width = 4;
+  // 高度
+  int32 height = 5;
+  // 持续时间
+  google.protobuf.Duration duration = 6;
+  // 文件扩展名（带点）
+  string extension = 7;
+  // 文件大小
+  int32 file_size = 8;
+  // 文件名称（可能是无意义的，但是可能会存在作为备注的信息）
+  string file_name = 9;
+  // mimetype
+  string mime_type = 10;
+  // 视频封面的 blurHash
+  string blur_hash = 11;
+  // 视频封面的 OSS 临时在线地址（3天有效期）
+  string cover_image = 12;
+  // 比特率（kbps）
+  int32 bitrate = 13;
+  // 帧率
+  float frame_rate = 14;
+  // 总帧数
+  int32 frame_count = 15;
+  // 视频编码格式（如 H.264）
+  string codec = 16;
+  // 视频封装格式（如 mp4、avi）
+  string format = 17;
+  // 分辨率（HD、4k）
+  dazzling.common.enums.v1.ResolutionLevel resolution = 18;
+  // 清晰度质量评分（从内容关键帧计算得出）
+  float sharpness_score = 19;
+  // 入库时间
+  google.protobuf.Timestamp created_at = 20;
+}
+

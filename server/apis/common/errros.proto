@@ -1,0 +1,11 @@
+syntax = "proto3";
+
+package dazzling.common.errors.v1;
+
+import "google/protobuf/any.proto";
+
+message Status {
+  string code = 1;
+  string message = 2;
+  google.protobuf.Any details = 3;
+}

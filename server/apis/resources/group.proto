@@ -1,0 +1,25 @@
+syntax = "proto3";
+
+package dazzling.resources.group.v1;
+
+import "google/protobuf/wrappers.proto";
+import "google/protobuf/timestamp.proto";
+
+message GroupResponse {
+  // 分组的唯一标识符
+  int32 id = 1;
+  // 分组的名称
+  string name = 2;
+  // 分组的排序位置，数字越小排位越靠前
+  int32 position = 3;
+  // Optional 字段在 proto3 中通常使用 Wrapper Types 来表示，这样可以区分未设置和默认值 (0)
+  // 如果 cover_id 可以为 null，使用 google.protobuf.Int32Value
+  // 分组封面的媒体ID，可以是图片或视频的ID。如果为null，表示没有封面。
+  google.protobuf.Int64Value cover_id = 4;
+  // 分组的详细描述
+  string description = 5;
+  // 分组的创建时间
+  google.protobuf.Timestamp created_at = 6;
+  // 分组的最近更新时间
+  google.protobuf.Timestamp updated_at = 7;
+}

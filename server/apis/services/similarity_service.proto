@@ -1,0 +1,27 @@
+syntax = "proto3";
+
+package dazzling.services.media.v1;
+
+import "common/enums.proto";
+import "resources/media.proto";
+import "common/pagination.proto";
+
+service SimilarityService {
+  rpc Image (MediaListRequest) returns (SimilarityImageResponse);
+}
+
+message MediaListRequest {
+  int32 page = 1;
+  int32 page_size = 2;
+  repeated dazzling.common.enums.v1.MediaType types = 3;
+  repeated int32 tag_ids = 4;
+}
+
+message SimilarityImageResponse {
+  // 在相似图片列表中的排名，从1开始
+  int32 rank = 1;
+  // 相似度距离，值越小表示越相似
+  float distance = 2;
+  // 相似图片媒体的详细信息
+  dazzling.resources.media.v1.Image media = 3;
+}

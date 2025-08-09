@@ -1,0 +1,43 @@
+syntax = "proto3";
+
+package dazzling.common.enums.v1;
+
+
+enum MediaType {
+  MEDIA_TYPE_UNSPECIFIED = 0;
+  // 图片
+  IMAGE = 1;
+  // 视频
+  VIDEO = 2;
+}
+
+enum TaskStatus {
+  TASK_STATUS_UNSPECIFIED = 0;
+  // 已失败
+  FAILED = 1;
+  // 待处理
+  PENDING = 2;
+  // 已完成
+  COMPLETED = 3;
+  // 已取消
+  CANCELLED = 4;
+  // 进行中
+  PROCESSING = 5;
+}
+
+
+enum ResolutionLevel {
+  RESOLUTION_UNSPECIFIED = 0;
+  // 480p
+  SD = 1;
+  // 720p
+  HD = 2;
+  // 1080p
+  FHD = 3;
+  // 2K
+  QHD = 4;
+  // 4K
+  UHD = 5;
+  // 8K
+  EIGHT_K = 6;
+}

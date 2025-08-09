@@ -1,0 +1,127 @@
+# 全局设置
+data_dir = "/var/lib/vector"  # 持久化缓冲目录
+
+[sources.vector_metrics]
+type = "internal_metrics"
+
+[sources.host_metrics]
+type = "host_metrics"
+
+[sinks.prometheus]
+type = "prometheus_exporter"
+inputs = ["vector_metrics", "host_metrics"]
+address = "0.0.0.0:9598"        # 这个是默认地址
+
+
+# 收集 Docker 容器日志
+[sources.docker]
+type = "docker_logs"
+docker_host = "unix:///var/run/docker.sock"
+include_containers = [
+    "dazzling-server",   # 先只采集 Python 服务的日志，其他组件不太熟日志输出
+]
+
+# 这里是针对 python 的日志格式处理的
+[transforms.to_seq]
+type = "remap"
+inputs = ["docker"]
+source = '''
+  .host = get_hostname!()
+  .container_id = string!(.container_id)
+  .container_name = .container_name
+  .vector_received_ts = now()
+  .service_name = get_env_var("SERVICE_NAME") ?? "Dazzling-Server"
+
+  # 初始化 Seq 事件，设置默认值（当 JSON 解析失败时使用）
+  .event = {
+    "Timestamp": format_timestamp!(.vector_received_ts, "%+"),     # 默认使用 Vector 接收时间
+    "Level": "WARN",                                                # 默认级别为 WARN
+    "MessageTemplate": .message,                                    # 默认消息为原始日志消息
+  }
+
+  .properties = {
+     "host": .host,
+     "service": .service_name,
+     "container_id": .container_id,
+     "container_name": .container_name
+  }
+
+  # 解析 Python 结构化 JSON 日志
+  json_data = parse_json(.message) ?? null
+
+  # 如果成功解析为对象，则覆盖默认值
+  if is_object(json_data) {
+    structured = json_data;
+
+    # 优先使用 Python 的 timestamp
+    python_ts = parse_timestamp(string!(structured.timestamp), "unix") ?? null  # Python 日志为毫秒，转为秒
+    if python_ts != null {
+      .event."Timestamp" = format_timestamp!(python_ts, "%+")
+    }
+
+    # 覆盖日志级别，如果 Python 日志中没有则保留默认 WARN
+
+    .level_upper = upcase(string(structured.level) ?? .event."Level")
+
+    if .level_upper == "DEBUG" {
+      .level = "Debug"
+    } else if .level_upper == "INFO" {
+      .level = "Information"
+    } else if .level_upper == "WARNING" {
+      .level = "Warning"
+    } else if .level_upper == "ERROR" {
+      .level = "Error"
+    } else if .level_upper == "CRITICAL" {
+      .level = "Fatal"
+    } else {
+      .level = "Information"
+    }
+
+    .event."Level" = .level
+
+    # 覆盖消息，如果 Python 日志中没有则保留默认原始消息
+    .event."MessageTemplate" = string(structured.message) ?? .event."MessageTemplate"
+
+    # 错误日志
+    ex = string(structured.exception) ?? null
+    if ex != null {
+      .event."Exception" = ex
+    }
+
+    # 日志追踪相关字段：trace_id, span_id, parent_span_id
+    .properties."TraceId" = string(structured.trace_id) ?? ""
+    .properties."SpanId" = string(structured.span_id) ?? ""
+    .properties."ParentSpanId"  = string(structured.parent_span_id) ?? ""
+
+
+    # 将 Python 日志中除了核心字段以外的其他字段展开到 .event 中
+    fields = keys(structured) ?? []
+
+    protected_keys = [
+      "timestamp", "level", "message", "exception",
+      "trace_id", "span_id", "parent_span_id"
+    ]
+
+    for_each(fields) -> |_, key| {
+      if !includes(protected_keys, key) {
+         value = get!(structured, [key])
+         .properties = set!(.properties, [key], value)
+      }
+    }
+  }
+
+  .event."Properties" = .properties
+
+  . = .event
+'''
+
+[sinks.seq]
+type = "http"
+inputs = ["to_seq"]
+#uri = "http://openresty:8080/vector-sink/api/events/raw"
+uri = "${SEQ_HOST}"
+encoding.codec = "json"
+
+[sinks.seq.request.headers]
+Content-Type = "application/json"
+X-Seq-ApiKey = "${SEQ_KEY}"

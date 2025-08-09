@@ -1,0 +1,28 @@
+syntax = "proto3";
+
+package dazzling.resources.task.v1;
+
+import "common/enums.proto";
+import "google/protobuf/timestamp.proto";
+
+
+message TaskResponse {
+  // 任务的唯一标识符
+  int32 id = 1;
+  // 任务的标题或简要描述
+  string title = 2;
+  // 任务需要处理的总量
+  int32 total = 3;
+  // 任务处理失败的数量
+  int32 fail = 4;
+  // 任务处理成功的数量
+  int32 success = 5;
+  // 任务的最新状态信息或进度描述
+  string message = 6;
+  // 任务的当前状态（如进行中、完成、失败等）
+  dazzling.common.enums.v1.TaskStatus status = 7;
+  // 任务的创建时间
+  google.protobuf.Timestamp created_at = 8;
+  // 任务状态或进度的最后更新时间
+  google.protobuf.Timestamp updated_at = 9;
+}

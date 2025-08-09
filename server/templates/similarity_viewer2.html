@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Image Similarity Viewer</title>
+  <style>
+      body {
+          font-family: sans-serif;
+          padding: 0;
+          margin: 0 auto;
+          max-width: 960px;
+          background-color: #fafafa;
+      }
+      .center {
+          text-align: center;
+      }
+      img {
+          border-radius: 8px;
+          object-fit: contain;
+          box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+      }
+      #target-image img {
+          max-width: 300px;
+      }
+      .image-block {
+          margin: 10px;
+          text-align: center;
+      }
+      .distance {
+          color: #666;
+          font-size: 14px;
+          margin-top: 4px;
+      }
+      .grid-container {
+          display: flex;
+          flex-wrap: wrap;
+          justify-content: center;
+          gap: 20px;
+      }
+  </style>
+</head>
+<body>
+
+<script>
+  async function fetchSimilarImages(mediaId) {
+
+    const response = await fetch(`{{ prefix }}/media-similarity/images?id=${mediaId}&method={{ method }}&top-k={{ limit }}`);
+    if (!response.ok) {
+      document.body.innerHTML = "<h2>请求失败，请检查 media_id</h2>";
+      return;
+    }
+
+    const data = await response.json();
+    if (!data || !data.items || data.items.length === 0) {
+      document.body.innerHTML = "<h2>没有找到相似图片</h2>";
+      return;
+    }
+
+
+    document.body.innerHTML = `
+    <div class="center">
+      <div id="target-image" class="image-block"></div>
+    </div>
+
+    <hr/>
+
+    <div>
+      <h3>相似图片（按相似度排序）</h3>
+      <div id="similar-images" class="grid-container"></div>
+    </div>
+    `
+
+
+    const container = document.getElementById("similar-images");
+    const target = document.getElementById("target-image");
+
+    // 显示目标图片（第一张）
+    const first = data.items.find(v => v.media.id === mediaId).media.image;
+    const targetImg = document.createElement("img");
+    targetImg.src = first.url;
+    targetImg.width = 400;
+    target.appendChild(targetImg);
+
+    const other = data.items.filter(v => v.media.id !== mediaId).sort((a, b) => a.rank - b.rank)
+    // 显示其余相似图片，跳过第一张
+    for (let i = 0; i < other.length; i++) {
+      const item = other[i];
+      const media = item.media;
+      const image = media.image;
+
+      const block = document.createElement("div");
+      block.className = "image-block";
+
+      const img = document.createElement("img");
+      img.src = image.url;
+      img.width = 240;
+
+      const distance = document.createElement("div");
+      distance.className = "distance";
+      distance.innerText = `Rank ${item.rank} | Distance: ${item.distance}`;
+
+      block.appendChild(img);
+      block.appendChild(distance);
+      container.appendChild(block);
+    }
+  }
+
+  function getMediaIdFromURL() {
+    const urlParams = new URLSearchParams(window.location.search);
+    return urlParams.get("id") || `{{ media_id }}`;
+  }
+
+  const mediaId = getMediaIdFromURL();
+  fetchSimilarImages(mediaId);
+</script>
+
+</body>
+</html>
