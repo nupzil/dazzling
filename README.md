@@ -23,7 +23,7 @@ Dazzling 是一个媒体管理系统，包含：
 **部署前，请先复制并配置环境变量文件：**
 
 ```bash
-cp .env.template .env
+cp env.template .env
 ```
 随后按需编辑 .env，Docker Compose 将自动使用其中的配置。
 
