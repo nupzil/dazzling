@@ -27,4 +27,4 @@ apiDocs
 .env*
 
 # 保留根目录的 .env 文件
-!/.env
+#!/.env

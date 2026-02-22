@@ -16,7 +16,14 @@ Dazzling 是一个媒体管理系统，包含：
 
 ## 部署指南
 
-推荐使用 **Docker Compose** 进行部署，但前期需进行部分初始化工作。
+使用 **Docker Compose** 进行部署，但前期需进行部分初始化工作。
+
+**部署前，请先复制并配置环境变量文件：**
+
+```bash
+cp .env.template .env
+```
+随后按需编辑 .env，Docker Compose 将自动使用其中的配置。
 
 ### 1. 启动基础组件
 
