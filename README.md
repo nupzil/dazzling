@@ -2,9 +2,11 @@
 
 Dazzling 是一个媒体管理系统，包含：
 
-- Python 后端服务（已完成）
-- Web 管理界面（已完成）
+- Web 管理界面
+- Python 后端服务
 - iOS 客户端（计划中）
+
+<img src="./assets/web-page.jpg" width="800">
 
 ## 支持功能
 
