@@ -46,7 +46,7 @@ export function useTrashAction() {
       },
       async () => {
         await withLoadingProgress(async () => {
-          if (isSelectedAll && selected.length === total) {
+          if (isSelectedAll || selected.length === total) {
             await mediaAction.restoreAllTrashedMedia().catch(toastErrorIfNeeded);
             await reload();
           } else {
@@ -73,7 +73,7 @@ export function useTrashAction() {
       async () => {
         await withLoadingProgress(async () => {
           // 不需要双重检查把
-          if (isSelectedAll && selected.length === total) {
+          if (isSelectedAll || selected.length === total) {
             await mediaAction.removeAllTrashedMedia().catch(toastErrorIfNeeded);
             await reload();
           } else {

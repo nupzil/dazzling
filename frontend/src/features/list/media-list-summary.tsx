@@ -10,7 +10,7 @@ export const MediaListSummary = memo(() => {
     useShallow((state) => {
       return {
         selected: state.selected,
-        isSelectedAll: state.isSelectAll,
+        isSelectedAll: state.isSelectedAll,
       };
     }),
   );
