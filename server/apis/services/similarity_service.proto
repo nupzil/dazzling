@@ -6,18 +6,20 @@ import "common/enums.proto";
 import "resources/media.proto";
 import "common/pagination.proto";
 
+option swift_prefix = "";
+
 service SimilarityService {
-  rpc Image (MediaListRequest) returns (SimilarityImageResponse);
+  rpc Image (SimilarMediaListRequest) returns (SimilarityMediaListResponse);
 }
 
-message MediaListRequest {
+message SimilarMediaListRequest {
   int32 page = 1;
   int32 page_size = 2;
   repeated dazzling.common.enums.v1.MediaType types = 3;
   repeated int32 tag_ids = 4;
 }
 
-message SimilarityImageResponse {
+message SimilarityMediaListResponse {
   // 在相似图片列表中的排名，从1开始
   int32 rank = 1;
   // 相似度距离，值越小表示越相似

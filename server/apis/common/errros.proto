@@ -4,6 +4,8 @@ package dazzling.common.errors.v1;
 
 import "google/protobuf/any.proto";
 
+option swift_prefix = "";
+
 message Status {
   string code = 1;
   string message = 2;

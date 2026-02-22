@@ -4,6 +4,7 @@ package dazzling.resources.tag.v1;
 
 import "google/protobuf/timestamp.proto";
 
+option swift_prefix = "";
 
 message TagResponse {
   // 标签的唯一标识符

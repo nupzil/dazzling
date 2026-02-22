@@ -5,7 +5,9 @@ package dazzling.services.media.v1;
 import "common/enums.proto";
 import "resources/media.proto";
 import "common/pagination.proto";
+import "google/protobuf/timestamp.proto";
 
+option swift_prefix = "";
 
 service MediaService {
   rpc QueryList (MediaListRequest) returns (MediaListResponse);
@@ -14,8 +16,18 @@ service MediaService {
 message MediaListRequest {
     int32 page = 1;
     int32 page_size = 2;
-    repeated dazzling.common.enums.v1.MediaType types = 3;
-    repeated int32 tag_ids = 4;
+    repeated int32 tag_ids = 3;
+    repeated int32 group_ids = 4;
+
+    // 媒体类型-为空则是全部类型
+    repeated dazzling.common.enums.v1.MediaType media_types = 5;
+
+    // 开始时间-创建时间（含），格式为 ISO 8601 格式字符串。
+    optional google.protobuf.Timestamp created_after = 6;
+
+    // 结束时间-创建时间（含），格式为 ISO 8601 格式字符串。
+    optional google.protobuf.Timestamp created_before = 7;
+
 }
 
 message MediaListResponse {

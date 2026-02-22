@@ -24,8 +24,9 @@ class FindSimilarClusterTask(TaskHandlerProtocol):
         )
 
     async def handle(self):
+        # TODO 配置化，接口触发
         try:
-            await self.similarity_service.build_image_similarity_cluster(thresholds=0.7, top_k=20)
-            await self.similarity_service.build_video_similarity_cluster(thresholds=0.85, top_k=20)
+            await self.similarity_service.build_image_similarity_cluster(thresholds=0.75, top_k=5)
+            await self.similarity_service.build_video_similarity_cluster(thresholds=0.85, top_k=5)
         except Exception as e:
             _logger.exception("构建相似图集时发生错误", exc_info=e)

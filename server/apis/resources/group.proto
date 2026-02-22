@@ -5,6 +5,9 @@ package dazzling.resources.group.v1;
 import "google/protobuf/wrappers.proto";
 import "google/protobuf/timestamp.proto";
 
+// swift 的输出不要前缀，这样可能需要 message 名称全局唯一
+option swift_prefix = "";
+
 message GroupResponse {
   // 分组的唯一标识符
   int32 id = 1;

@@ -4,6 +4,8 @@ package dazzling.services.tag.v1;
 
 import "google/protobuf/empty.proto";
 
+option swift_prefix = "";
+
 service TagService {
   // 创建一个新标签
   rpc CreateTag(CreateTagCommand) returns (google.protobuf.Empty);

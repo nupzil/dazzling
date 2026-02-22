@@ -1,7 +1,9 @@
 import asyncio
 from dataclasses import dataclass
 
+from application.contracts.commands.admin import FindSimilarClusterCommand
 from core import HandlerProtocol
+from infrastructure.media.similarity_engine import SimilarityService
 from infrastructure.persistence.unit_of_work import UnitOfWorkFactory
 from infrastructure.framework.decorators.decorator import register_command_handler
 from application.contracts.commands import ImportMediaCommand, StartupImportQueueConsumeCommand
@@ -27,3 +29,20 @@ class StartupImportQueueConsumeCommandHandler(HandlerProtocol):
     async def handle(self, command: StartupImportQueueConsumeCommand) -> None:
 
         await asyncio.to_thread(self.media_processing_coordinator.start)
+
+
+@register_command_handler(FindSimilarClusterCommand)
+@dataclass
+class StartupImportQueueConsumeCommandHandler(HandlerProtocol):
+    similarity_service: SimilarityService
+
+    async def handle(self, command: FindSimilarClusterCommand) -> None:
+        top = command.top_k
+        tld = command.threshold
+
+        if command.task_type == "image":
+            await self.similarity_service.build_image_similarity_cluster(thresholds=tld, top_k=top)
+        elif command.task_type == "video":
+            await self.similarity_service.build_video_similarity_cluster(thresholds=tld, top_k=top)
+        else:
+            raise NotImplementedError("不支持的任务类型")

@@ -1,0 +1,22 @@
+syntax = "proto3";
+
+package dazzling.common.objects.v1;
+
+import "google/protobuf/any.proto";
+
+option swift_prefix = "";
+
+message EntityRef {
+  string id = 1;
+  string name = 2;
+}
+
+message LabeledValue {
+  string label = 1;
+  string value = 2;
+}
+
+message Attribute {
+  string key = 1;
+  string value = 2;
+}

@@ -5,6 +5,7 @@ package dazzling.resources.task.v1;
 import "common/enums.proto";
 import "google/protobuf/timestamp.proto";
 
+option swift_prefix = "";
 
 message TaskResponse {
   // 任务的唯一标识符

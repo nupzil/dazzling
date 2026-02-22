@@ -2,6 +2,8 @@ syntax = "proto3";
 
 package dazzling.common.pagination.v1;
 
+option swift_prefix = "";
+
 message Pagination {
   int32 page = 1;
   int32 page_size = 2;

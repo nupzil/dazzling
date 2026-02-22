@@ -64,6 +64,7 @@ class MediaService(media_service_pb2_grpc.MediaServiceServicer):
         response: MediaListResult = await self.query_dispatcher.dispatch(
             MediaQuery(
                 tags=request.tag_ids,
+                groups=request.group_ids,
                 pager=Pager(page=request.page, page_size=request.page_size),
                 type=[to_media_type(e) for e in request.types if e != enums_pb2.MediaType.MEDIA_TYPE_UNSPECIFIED],
             )
