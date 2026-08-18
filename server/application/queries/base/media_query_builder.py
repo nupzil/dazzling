@@ -153,7 +153,7 @@ class MediaQueryBuilder:
             order_clause += f"OFFSET {p.offset}\nLIMIT {p.limit}"
 
         cte_clause = []
-        filter_clause = [f'AND m.is_trashed = {"TRUE" if p.is_trashed else "FALSE"}']
+        filter_clause = [f'AND m.is_trashed IS {"TRUE" if p.is_trashed else "FALSE"}']
 
         if p.is_favorite is not None:
             filter_clause.append(f'AND m.is_favorite = {"TRUE" if p.is_favorite else "FALSE"}')
@@ -207,7 +207,7 @@ class MediaQueryBuilder:
 
         sql_text = f"""
         WITH params AS (
-            SELECT 
+            SELECT
                 {cte}
                 TRUE AS p_
         )

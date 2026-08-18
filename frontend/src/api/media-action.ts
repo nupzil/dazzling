@@ -17,7 +17,6 @@ import {
   removeMediaFromTag,
   renameMediaTag,
   reorderGroupMedia,
-  reorderMediaGroups,
   restoreAllTrashedMedia,
   restoreSelectedTrashedMedia,
   setMediaGroups,
@@ -80,8 +79,9 @@ class MediaAction {
   async reorderGroup(orderedIds: string[]) {
     await reorderGroupMedia({ orderedIds });
   }
-  async reorderGroupMedias(groupId: string, orderedIds: string[]) {
-    await reorderMediaGroups(groupId as unknown as number, { orderedMediaIds: orderedIds });
+  async reorderGroupMedias(_groupId: string, _orderedIds: string[]) {
+    // todo 接口已废弃-后端已修改实现
+    // await reorderMediaGroups(groupId as unknown as number, { orderedMediaIds: orderedIds });
   }
   async reorderFavoriteMedias(_orderedIds: string[]) {
     // todo 服务器未实现

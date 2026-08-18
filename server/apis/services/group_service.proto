@@ -1,0 +1,136 @@
+syntax = "proto3";
+
+package dazzling.services.group.v1;
+
+import "resources/group.proto";
+import "google/protobuf/empty.proto";
+
+option swift_prefix = "PB";
+
+service GroupService {
+  // 获取全部的分组
+  rpc ListGroup(ListGroupRequest) returns (ListGroupResponse);
+
+  // 创建新分组
+  rpc CreateGroup(CreateGroupCommand) returns (google.protobuf.Empty);
+
+  // 更新分组信息
+  rpc UpdateGroup(UpdateGroupCommand) returns (google.protobuf.Empty);
+
+  // 删除一个或多个分组
+  rpc DeleteGroups(DeleteGroupsCommand) returns (google.protobuf.Empty);
+
+  // 设置分组的封面
+  rpc SetGroupCover(SetGroupCoverCommand) returns (google.protobuf.Empty);
+
+  // 分组合并
+  rpc MergeGroups(MergeGroupsCommand) returns (google.protobuf.Empty);
+
+  // 向分组内添加媒体
+  rpc AddMembersToGroup(AddMembersToGroupCommand) returns (google.protobuf.Empty);
+
+  // 删除分组内的媒体
+  rpc RemoveMembersFromGroup(RemoveMembersFromGroupCommand) returns (google.protobuf.Empty);
+
+  // 清空指定分组内的所有媒体关联
+  rpc ClearGroupMembers(ClearGroupMembersCommand) returns (google.protobuf.Empty);
+
+  // 移动分组内的媒体的顺序
+  rpc MoveGroupMember(MoveGroupMemberCommand) returns (google.protobuf.Empty);
+
+  // 对分组进行排序-全量排序
+  rpc ReorderGroups(ReorderGroupsCommand) returns (google.protobuf.Empty);
+
+  // 对分组内媒体进行排序-全量排序
+  rpc SortGroupMembers(SortGroupMembersCommand) returns (google.protobuf.Empty);
+}
+
+message ListGroupRequest {}
+
+message ListGroupResponse {
+  // @required
+  repeated dazzling.resources.group.v1.Group group = 1;
+}
+
+message CreateGroupCommand {
+  // @required
+  string title = 1;
+  // @optional
+  optional string description = 2;
+}
+
+message UpdateGroupCommand {
+  // @required
+  int64 id = 1;
+  // @optional
+  string title = 2;
+  // @optional
+  optional string description = 3;
+}
+
+message DeleteGroupsCommand {
+  // 要删除的分组 ID 列表
+  // @required
+  repeated int64 group_ids = 1;
+}
+
+message SetGroupCoverCommand {
+  // @required
+  int64 group_id = 1;
+  // 如果是 0 或者 None 表示重置回默认模式
+  // @optional
+  optional int64 cover_id = 2;
+}
+
+message MergeGroupsCommand {
+  // @required
+  int64 target_id = 1;
+  // @required
+  repeated int64 source_ids = 2;
+}
+
+message AddMembersToGroupCommand {
+  // @required
+  int64 group_id = 1;
+  // @required
+  repeated int64 media_ids = 2;
+}
+
+message RemoveMembersFromGroupCommand {
+  // @required
+  int64 group_id = 1;
+  // @required
+  repeated int64 media_ids = 2;
+}
+
+message ClearGroupMembersCommand {
+  // @required
+  repeated int64 group_ids = 1;
+}
+
+message MoveGroupMemberCommand {
+  // @required
+  int64 group_id = 1;
+  // @required
+  int64 media_id = 2;
+  // 前面一个媒体的 ID, 如果没有传递 None
+  // @required
+  optional int64 prev_id = 3;
+  // 后面一个媒体的 ID, 如果没有传递 None
+  // @required
+  optional int64 next_id = 4;
+}
+
+message ReorderGroupsCommand {
+  // 已重新排序的分组 ID 列表, 这里的数据必须是全部的分组
+  // @required
+  repeated int64 ordered_ids = 1;
+}
+
+message SortGroupMembersCommand {
+  // @required
+  int64 group_id = 1;
+  // 已重新排序的媒体 ID 列表, 这里的数据必须是分组内全部的媒体 ID 列表
+  // @required
+  repeated int64 ordered_ids = 2;
+}

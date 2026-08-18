@@ -2,16 +2,18 @@ from pydantic import Field
 from datetime import datetime
 from typing import Optional, List, Any
 
-from application.contracts.commands.media import (
-    DeleteMediaCommand,
-    SetGroupsToMediaCommand,
-    AddTagsToMediasCommand,
-    AddGroupsToMediasCommand,
-    MoveMediaBetweenGroupsCommand,
-    MoveMediaBetweenTagsCommand,
-)
 from shared.enums import MediaType, ResolutionLevel
 from interfaces.http.requests.base import BaseRequest, Pagination
+from application.contracts.commands import (
+    SetMediaTagsCommand,
+    SetMediaGroupsCommand,
+    AttachTagsToMediaCommand,
+    UpdateMediaBasicInfoCommand,
+    AddMediaToGroupsCommand,
+    MoveMediaBetweenGroupsCommand,
+    MoveMediaBetweenTagsCommand, DetachTagsFromMediaCommand, FavoriteMediaCommand, UnfavoriteMediaCommand,
+    ArchiveMediaCommand, RestoreMediaCommand, MarkDeletedCommand, RemoveMediaFromGroupsCommand,
+)
 from application.contracts.queries import (
     MediaQuery,
     ImageMediaQuery,
@@ -19,12 +21,6 @@ from application.contracts.queries import (
     MediaSortOption,
     ImageMediaSortOption,
     VideoMediaSortOption,
-)
-from application.contracts.commands import (
-    SetTagsToMediaCommand,
-    AddTagsToMediaCommand,
-    RemoveTagsFromMediaCommand,
-    UpdateMediaCommand,
 )
 
 
@@ -91,62 +87,90 @@ class VideoMediaRequest(BaseMediaRequest):
         )
 
 
-class UpdateMediaRequest(BaseRequest):
+class UpdateMediaBasicInfoRequest(BaseRequest):
     description: Optional[str] = Field(default=None, description="媒体描述")
 
-    def into(self, media_id: int) -> UpdateMediaCommand:
-        return UpdateMediaCommand(media_id=media_id, description=self.description)
+    def into(self, media_id: int) -> UpdateMediaBasicInfoCommand:
+        return UpdateMediaBasicInfoCommand(media_id=media_id, description=self.description)
 
 
-class DeleteMediaRequest(BaseRequest):
-    media_ids: List[str] = Field(..., description="需要删除的媒体 ID 列表")
+class FavoriteMediaRequest(BaseRequest):
+    media_ids: List[str] = Field(..., description="媒体 ID 列表")
 
-    def into(self) -> DeleteMediaCommand:
-        return DeleteMediaCommand(media_ids=self.media_ids)
+    def into(self) -> FavoriteMediaCommand:
+        return FavoriteMediaCommand(media_ids=self.media_ids)
 
 
-class SetTagsToMediaRequest(BaseRequest):
+class UnfavoriteMediaRequest(BaseRequest):
+    media_ids: List[str] = Field(..., description="媒体 ID 列表")
+
+    def into(self) -> UnfavoriteMediaCommand:
+        return UnfavoriteMediaCommand(media_ids=self.media_ids)
+
+
+class ArchiveMediaRequest(BaseRequest):
+    media_ids: List[str] = Field(..., description="需要移动到回收站的媒体 ID 列表")
+
+    def into(self) -> ArchiveMediaCommand:
+        return ArchiveMediaCommand(media_ids=self.media_ids)
+
+
+class RestoreMediaRequest(BaseRequest):
+    media_ids: List[str] = Field(..., description="需要从回收站还原的媒体 ID 列表")
+
+    def into(self) -> RestoreMediaCommand:
+        return RestoreMediaCommand(media_ids=self.media_ids)
+
+
+class MarkDeletedRequest(BaseRequest):
+    media_ids: List[str] = Field(..., description="需要清除的媒体 ID 列表")
+
+    def into(self) -> MarkDeletedCommand:
+        return MarkDeletedCommand(media_ids=self.media_ids)
+
+
+class SetMediaTagsRequest(BaseRequest):
     tag_ids: List[str] = Field(..., description="需要设置的标签 ID")
 
-    def into(self, media_id: int) -> SetTagsToMediaCommand:
-        return SetTagsToMediaCommand(media_id=media_id, tag_ids=self.tag_ids)
+    def into(self, media_id: int) -> SetMediaTagsCommand:
+        return SetMediaTagsCommand(media_id=media_id, tag_ids=self.tag_ids)
 
 
-class AddTagsToMediaRequest(BaseRequest):
-    tag_ids: List[str] = Field(..., description="需要添加的标签 ID")
-
-    def into(self, media_id: int) -> AddTagsToMediaCommand:
-        return AddTagsToMediaCommand(media_id=media_id, tag_ids=self.tag_ids)
-
-
-class RemoveTagsFromMediaRequest(BaseRequest):
-    tag_ids: List[str] = Field(..., description="需要删除的标签 ID")
-
-    def into(self, media_id: int) -> RemoveTagsFromMediaCommand:
-        return RemoveTagsFromMediaCommand(media_id=media_id, tag_ids=self.tag_ids)
-
-
-class SetGroupsToMediaRequest(BaseRequest):
+class SetMediaGroupsRequest(BaseRequest):
     group_ids: List[str] = Field(..., description="需要设置的标签 ID")
 
-    def into(self, media_id: int) -> SetGroupsToMediaCommand:
-        return SetGroupsToMediaCommand(media_id=media_id, group_ids=self.group_ids)
+    def into(self, media_id: int) -> SetMediaGroupsCommand:
+        return SetMediaGroupsCommand(media_id=media_id, group_ids=self.group_ids)
 
 
-class AddTagsToMediasRequest(BaseRequest):
+class AttachTagsToMediaRequest(BaseRequest):
     tag_ids: List[str] = Field(..., description="标签 ID 列表")
     media_ids: List[str] = Field(..., description="媒体 ID 列表")
 
-    def into(self) -> AddTagsToMediasCommand:
-        return AddTagsToMediasCommand(media_ids=self.media_ids, tag_ids=self.tag_ids)
+    def into(self) -> AttachTagsToMediaCommand:
+        return AttachTagsToMediaCommand(media_ids=self.media_ids, tag_ids=self.tag_ids)
 
 
-class AddGroupsToMediasRequest(BaseRequest):
+class DetachTagsFromMediaRequest(BaseRequest):
+    media_ids: List[str] = Field(..., description="需要移除标签的媒体 ID 列表")
+
+    def into(self, tag_id: int) -> DetachTagsFromMediaCommand:
+        return DetachTagsFromMediaCommand(tag_ids=[tag_id], media_ids=self.media_ids)
+
+
+class AddMediaToGroupsRequest(BaseRequest):
     group_ids: List[str] = Field(..., description="分组 ID 列表")
     media_ids: List[str] = Field(..., description="媒体 ID 列表")
 
-    def into(self) -> AddGroupsToMediasCommand:
-        return AddGroupsToMediasCommand(media_ids=self.media_ids, group_ids=self.group_ids)
+    def into(self) -> AddMediaToGroupsCommand:
+        return AddMediaToGroupsCommand(media_ids=self.media_ids, group_ids=self.group_ids)
+
+
+class RemoveMediaFromGroupsRequest(BaseRequest):
+    media_ids: List[str] = Field(..., description="需要添加到分组的媒体 ID 列表")
+
+    def into(self, group_id: int) -> RemoveMediaFromGroupsCommand:
+        return RemoveMediaFromGroupsCommand(group_ids=[group_id], media_ids=self.media_ids)
 
 
 class MoveMediaBetweenGroupsRequest(BaseRequest):

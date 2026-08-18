@@ -5,15 +5,15 @@ from litestar import get, patch, delete, post, Controller
 import shared.enums
 from core import Dispatcher
 from application.contracts.common import Pager
-from application.contracts.commands import DeleteTagCommand
-from application.contracts.queries import TagQuery, MediaQuery
+from application.contracts.commands import DeleteTagsCommand
+from application.contracts.queries import ListTagQuery, MediaQuery
 from interfaces.http.responses import MediaListResponse, TagListResponse, ImageMediaListResponse, VideoMediaListResponse
-from interfaces.http.requests.media_tag import (
-    MergeTagRequest,
+from interfaces.http.requests.tag import (
+    MergeTagsRequest,
     CreateTagRequest,
     UpdateTagRequest,
-    RemoveMediaFromTagRequest,
 )
+from interfaces.http.requests.media import DetachTagsFromMediaRequest
 
 
 class MediaTagController(Controller):
@@ -22,13 +22,10 @@ class MediaTagController(Controller):
 
     @get("/", summary="获取所有标签")
     async def get_all_media_tags(self, query_dispatcher: Dispatcher) -> TagListResponse:
-        result = await query_dispatcher.dispatch(TagQuery())
+        result = await query_dispatcher.dispatch(ListTagQuery())
         return TagListResponse.from_result(result)
 
-    @get(
-        "/{tag_id:int}/medias",
-        summary="获取指定标签下的媒体",
-    )
+    @get("/{tag_id:int}/medias", summary="获取指定标签下的媒体")
     async def get_media_by_tag_id(
         self,
         tag_id: int,
@@ -43,10 +40,7 @@ class MediaTagController(Controller):
         )
         return MediaListResponse.from_result(result)
 
-    @get(
-        "/{tag_id:int}/images",
-        summary="获取指定标签下的图片",
-    )
+    @get("/{tag_id:int}/images", summary="获取指定标签下的图片")
     async def get_images_by_tag_id(
         self,
         tag_id: int,
@@ -90,7 +84,7 @@ class MediaTagController(Controller):
     async def merge_media_tags(
         self,
         command_dispatcher: Dispatcher,
-        data: Annotated[MergeTagRequest, Body()],
+        data: Annotated[MergeTagsRequest, Body()],
     ) -> None:
         await command_dispatcher.dispatch(data.into())
 
@@ -105,10 +99,10 @@ class MediaTagController(Controller):
 
     @delete("/{tag_id:int}", summary="删除标签", status_code=204)
     async def delete_media_tag(self, tag_id: int, command_dispatcher: Dispatcher) -> None:
-        await command_dispatcher.dispatch(DeleteTagCommand(tag_id=tag_id))
+        await command_dispatcher.dispatch(DeleteTagsCommand(tag_ids=[tag_id]))
 
     @post("/{tag_id:int}/media/remove", summary="批量移除媒体的这个标签", status_code=204)
     async def remove_media_from_tag(
-        self, tag_id: int, command_dispatcher: Dispatcher, data: Annotated[RemoveMediaFromTagRequest, Body()]
+        self, tag_id: int, command_dispatcher: Dispatcher, data: Annotated[DetachTagsFromMediaRequest, Body()]
     ) -> None:
         await command_dispatcher.dispatch(data.into(tag_id=tag_id))

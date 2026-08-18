@@ -2,15 +2,33 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 from textwrap import dedent
-from typing import List, Final
+from typing import List, Final, Any
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from application.contracts.queries.tag import MediaStatsQuery
-from application.contracts.results.statistics import MediaStatsResult2, MediaStatDistributions, DataBucket
+from application.contracts.queries import MediaStatsQuery, MediaLibraryStatisticsQuery
+from application.contracts.results.statistics import MediaStatsResult2, MediaStatDistributions, DataBucket, \
+    MediaLibraryStatisticsResult, MediaCategoryStats
 from core import register_query_handler, HandlerProtocol
 from infrastructure.persistence.unit_of_work import UnitOfWorkFactory
+
+
+_HOST_ROOT: Final = Path("/host-root")  # 宿主根挂载点（只读挂载）
+_FALLBACK_PATH: Final = Path("/")  # 开发环境或未挂载时的根目录
+
+
+def get_available_disk_bytes() -> int:
+    """
+    返回宿主机（或当前系统）剩余可用空间，单位：字节
+    - 在挂载了 `-v /Users:/host-root` 的容器里：统计 /host-root
+    - 否则：统计 /
+    """
+    stat_path = _HOST_ROOT if _HOST_ROOT.is_dir() else _FALLBACK_PATH
+    stat = os.statvfs(stat_path)
+
+    # f_bavail * f_frsize = 实际可给非特权进程使用的可用字节数
+    return stat.f_bavail * stat.f_frsize
 
 
 @register_query_handler(MediaStatsQuery)
@@ -139,15 +157,15 @@ class MediaStatsQueryHandler(HandlerProtocol):
             """
             WITH limits AS (
               SELECT
-                MIN(file_size)::float8 / 1024.0 / 1024 AS min_mb,
-                MAX(file_size)::float8 / 1024.0 / 1024 AS max_mb
+                MIN(videos.file_size)::float8 / 1024.0 / 1024 AS min_mb,
+                MAX(videos.file_size)::float8 / 1024.0 / 1024 AS max_mb
               FROM videos
               JOIN medias on medias.content_id = videos.id
               WHERE medias.deleted_at IS NULL
             ),
             bucketed AS (
-              SELECT width_bucket(file_size::float8 / 1024 / 1024, l.min_mb, l.max_mb, :buckets) AS bucket_id,
-                     file_size::float8 / 1024 / 1024 AS size_mb
+              SELECT width_bucket(v.file_size::float8 / 1024 / 1024, l.min_mb, l.max_mb, :buckets) AS bucket_id,
+                     v.file_size::float8 / 1024 / 1024 AS size_mb
               FROM videos v
               JOIN medias on medias.content_id = v.id
               CROSS JOIN limits l
@@ -368,18 +386,63 @@ class MediaStatsQueryHandler(HandlerProtocol):
         return MediaStatDistributions(**rows[0])
 
 
-_HOST_ROOT: Final = Path("/host-root")  # 宿主根挂载点（只读挂载）
-_FALLBACK_PATH: Final = Path("/")  # 开发环境或未挂载时的根目录
+@register_query_handler(MediaLibraryStatisticsQuery)
+@dataclass
+class MediaLibraryStatisticsQueryHandler(HandlerProtocol):
+    unit_of_work_factory: UnitOfWorkFactory
 
+    async def handle(self, event: MediaLibraryStatisticsQuery) -> MediaLibraryStatisticsResult:
+        async with self.unit_of_work_factory.create() as uow:
+            stmt = text(
+                dedent(
+                    """
+                WITH base AS (
+                    SELECT
+                        m.id,
+                        m.type,
+                        m.created_at,
+                        m.is_trashed,
+                        m.is_favorite,
+                        m.deleted_at,
 
-def get_available_disk_bytes() -> int:
-    """
-    返回宿主机（或当前系统）剩余可用空间，单位：字节
-    - 在挂载了 `-v /Users:/host-root` 的容器里：统计 /host-root
-    - 否则：统计 /
-    """
-    stat_path = _HOST_ROOT if _HOST_ROOT.is_dir() else _FALLBACK_PATH
-    stat = os.statvfs(stat_path)
+                        /* 把 images / videos 的度量列直接拉进来，方便聚合 */
+                        i.file_size                       AS image_size,
+                        v.file_size                       AS video_size,
 
-    # f_bavail * f_frsize = 实际可给非特权进程使用的可用字节数
-    return stat.f_bavail * stat.f_frsize
+                        NOT EXISTS (
+                            SELECT 1 FROM media_tags mt
+                            WHERE mt.media_id = m.id
+                        )                                 AS is_untagged
+                    FROM medias  m
+                    LEFT JOIN images i  ON m.content_id = i.id AND m.type = 'image'
+                    LEFT JOIN videos v  ON m.content_id = v.id AND m.type = 'video'
+                )
+                SELECT
+                    COUNT(*)                                   AS total_media_count,
+                    COUNT(*) FILTER (WHERE type = 'image')     AS total_image_count,
+                    COUNT(*) FILTER (WHERE type = 'video')     AS total_video_count,
+
+                    COALESCE(SUM(image_size), 0)               AS total_image_size,
+                    COALESCE(SUM(video_size), 0)               AS total_video_size,
+
+                    COUNT(*) FILTER (WHERE is_untagged)                         AS untagged_media_count,
+
+                    COUNT(*) FILTER (WHERE is_favorite AND type = 'image')     AS favorite_image_count,
+                    COUNT(*) FILTER (WHERE is_favorite AND type = 'video')     AS favorite_video_count,
+
+                    COUNT(*) FILTER (WHERE is_trashed )                         AS trash_count
+
+                FROM base
+                WHERE deleted_at IS NULL
+                """
+                )
+            )
+            result = (await uow.session.execute(stmt)).first()
+            return MediaLibraryStatisticsResult(
+                trash_count=result.trash_count,
+                untagged_count=result.untagged_media_count,
+                total_library_size=result.total_video_size + result.total_image_size,
+                favorite_count=result.favorite_image_count + result.favorite_video_count,
+                images=MediaCategoryStats(count=result.total_image_count, total_size=result.total_image_size),
+                videos=MediaCategoryStats(count=result.total_video_count, total_size=result.total_video_size),
+            )

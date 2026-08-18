@@ -4,33 +4,301 @@ package dazzling.services.media.v1;
 
 import "common/enums.proto";
 import "resources/media.proto";
-import "common/pagination.proto";
+import "google/protobuf/empty.proto";
 import "google/protobuf/timestamp.proto";
 
-option swift_prefix = "";
+option swift_prefix = "PB";
 
 service MediaService {
-  rpc QueryList (MediaListRequest) returns (MediaListResponse);
+  // 通用媒体列表
+  rpc ListMedia(ListMediaRequest) returns (ListMediaResponse);
+
+  // 按照导入时间进行分组的 Section 数据
+  rpc TimeLine(TimelineRequest) returns (TimelineResponse);
+
+  // 获取媒体库全局统计信息
+  rpc Statistics(StatisticsRequest) returns (StatisticsResponse);
+
+  // 修改媒体的附加信息
+  rpc UpdateMedia(UpdateMediaCommand) returns (google.protobuf.Empty);
+
+  // 移动媒体到回收站
+  rpc TrashMedia(TrashMediaCommand) returns (google.protobuf.Empty);
+
+  // 从回收站恢复媒体
+  rpc RestoreMedia(RestoreMediaCommand) returns (google.protobuf.Empty);
+
+  // 从回收站恢复全部媒体
+  rpc RestoreAllMedia(RestoreAllMediaCommand) returns (google.protobuf.Empty);
+
+  // 从回收站彻底删除媒体
+  rpc PurgeMedia(PurgeMediaCommand) returns (google.protobuf.Empty);
+
+  // 清空回收站(彻底删除)
+  rpc EmptyTrash(EmptyTrashCommand) returns (google.protobuf.Empty);
+
+  // 收藏媒体
+  rpc FavoriteMedia(FavoriteMediaCommand) returns (google.protobuf.Empty);
+
+  // 取消收藏
+  rpc UnfavoriteMedia(UnfavoriteMediaCommand) returns (google.protobuf.Empty);
+
+  // 设置媒体的标签
+  rpc SetMediaTags(SetMediaTagsCommand) returns (google.protobuf.Empty);
+
+  // 设置媒体的分组
+  rpc SetMediaGroups(SetMediaGroupsCommand) returns (google.protobuf.Empty);
+
+  // 为媒体添加标签
+  rpc AttachTagsToMedia(AttachTagsToMediaCommand) returns (google.protobuf.Empty);
+
+  // 移除媒体的某些标签
+  rpc DetachTagsFromMedia(DetachTagsFromMediaCommand) returns (google.protobuf.Empty);
+
+  // 添加媒体到一些分组中
+  rpc AddMediaToGroups(AddMediaToGroupsCommand) returns (google.protobuf.Empty);
+
+  // 从一些媒体中删除选择的媒体
+  rpc RemoveMediaFromGroups(RemoveMediaFromGroupsCommand) returns (google.protobuf.Empty);
+
+  // 将媒体从当前分组移动到其他分组
+  rpc MoveMediaBetweenGroups(MoveMediaBetweenGroupsCommand) returns (google.protobuf.Empty);
+
+  // 将当前媒体从当前标签移动到其他标签下
+  rpc MoveMediaBetweenTags(MoveMediaBetweenTagsCommand) returns (google.protobuf.Empty);
 }
 
-message MediaListRequest {
-    int32 page = 1;
-    int32 page_size = 2;
-    repeated int32 tag_ids = 3;
-    repeated int32 group_ids = 4;
-
-    // 媒体类型-为空则是全部类型
-    repeated dazzling.common.enums.v1.MediaType media_types = 5;
-
-    // 开始时间-创建时间（含），格式为 ISO 8601 格式字符串。
-    optional google.protobuf.Timestamp created_after = 6;
-
-    // 结束时间-创建时间（含），格式为 ISO 8601 格式字符串。
-    optional google.protobuf.Timestamp created_before = 7;
-
+message MediaFilter {
+  // 关键词搜索（支持媒体描述、标签名、文件名等）
+  optional string keyword = 1;
+  // 标签过滤：匹配任一标签即可。当 Scene=TAG 时，只取第一个 ID
+  repeated int64 tag_ids = 2;
+  // 分组过滤：匹配任一分组即可。当 Scene=GROUP 时，只取第一个 ID
+  repeated int64 group_ids = 3;
+  // 开始时间-创建时间（含），格式为 ISO 8601 格式字符串。
+  optional google.protobuf.Timestamp created_after = 4;
+  // 结束时间-创建时间（含），格式为 ISO 8601 格式字符串。
+  optional google.protobuf.Timestamp created_before = 5;
+  // 业务发生时间如: 添加到收藏时间、移动到回收站的时间、添加到分组的时间
+  // 这个只能配合 Scene 使用
+  optional google.protobuf.Timestamp occurred_after = 6;
+  optional google.protobuf.Timestamp occurred_before = 7;
+  // 媒体类型过滤（如：IMAGE, VIDEO）。为空则代表全部类型
+  repeated dazzling.common.enums.v1.MediaType media_types = 8;
 }
 
-message MediaListResponse {
-  repeated dazzling.resources.media.v1.Media items = 1;
-  dazzling.common.pagination.v1.Pagination pagination = 2;
+message ListMediaRequest {
+  enum SortField {
+    // 未指定排序字段。
+    // 服务端将根据当前 scene 选择默认排序（例如：DEFAULT 使用 created_at，GROUP 使用 ranking 等）。
+    SORT_FIELD_UNSPECIFIED = 0;
+    // 媒体创建时间（全局时间）。
+    // 表示媒体本身的创建/拍摄时间，不受业务场景影响。
+    // 适用于所有 scene。
+    created_at = 1;
+    // 业务时间（场景相关时间）。
+    // 在不同 scene 下含义不同：
+    // - GROUP:    表示加入分组时间（group_media.added_at）
+    // - FAVORITE: 表示收藏时间（favorite_at）
+    // - TRASH:    表示删除时间（trashed_at）
+    //
+    // 注意：
+    // - 该字段的具体含义由 scene 决定
+    // - 不同 scene 下不可混用
+    occurred_at = 2;
+    // 用户可控排序字段（优先级排序）。
+    // 通常用于支持手动排序的场景，例如：
+    // - GROUP: 表示分组内排序（group_media.position）
+    //
+    // 特点：
+    // - 仅在支持“手动排序”的 scene 下有效
+    // - 优先级高于 occurred_at（如分组内应优先使用 ranking）
+    // - 若当前 scene 不支持，该字段将被忽略或 fallback
+    ranking = 3;
+    // 文件大小排序。
+    // 按媒体文件大小进行排序（与业务场景无关）。
+    // 注意：
+    // - 某些 scene 可能不支持该排序（例如依赖 join 的场景）
+    file_size = 4;
+  }
+  // 通用的过滤条件
+  optional MediaFilter filter = 1;
+  // 统一的接口场景
+  // 不同的 Scene 会决定后端查询的底层数据表以及默认的排序逻辑
+  optional TimelineRequest.Scene scene = 2;
+  // 是否降序返回 (默认 true，即最新的/权重最高的在前)
+  optional bool is_desc = 3;
+  // 排序字段说明：
+  // 1. Scene.DEFAULT/TAG: 默认使用 CREATED_AT
+  // 2. Scene.GROUP: 默认使用 RANKING (即 position)
+  // 3. Scene.FAVORITE/TRASH: 默认使用 OCCURRED_AT (即 favorite_at/trashed_at)
+  optional SortField sort_by = 4;
+  // 分页页码 - 默认 20
+  optional int32 page_size = 5;
+  // 分页 token 第一页传递 None
+  optional string page_token = 6;
+}
+
+message TimelineRequest {
+  enum Precision {
+    PRECISION_UNSPECIFIED = 0;
+    DAY = 1;
+    MONTH = 2;
+  }
+  enum Scene {
+    SCENE_UNSPECIFIED = 0;   // 全部媒体：按创建时间 (created_at) 聚合
+    tag = 1;       // 标签视图：按创建时间 (created_at) 聚合
+    group = 2;     // 分组内部：按加入时间 (added_at) 聚合
+    trash = 3;     // 回收站：按删除时间 (trashed_at) 聚合
+    favorite = 4;  // 收藏夹：按收藏时间 (favorite_at) 聚合
+  }
+  // 场景
+  optional Scene scene = 1;
+  // 过滤条件
+  optional MediaFilter filter = 2;
+  // 聚合粒度 (默认按天，预留按月/年的能力)
+  optional Precision precision = 3;
+}
+
+message ListMediaResponse {
+  repeated dazzling.resources.media.v1.Media media = 1;
+  int32 total = 2;
+  // 下一页的游标。如果没有更多数据，则为空字符串。
+  optional string next_token = 3;
+  // (可选) 如果需要支持向上加载，可以提供 prev_token
+  // string prev_token = 4;
+}
+
+message TimelineResponse {
+  message TimeBucket {
+    // 该时段内的媒体总数
+    int32 count = 1;
+    // 后端根据当前 Scene 和聚合粒度生成的默认显示字符串
+    // 例如: "2026-03-11" (按天) 或 "2026-03" (按月)
+    string date_str = 2;
+    // 该时段的起始时间戳（秒/毫秒），用于前端进行自定义格式化或逻辑判断
+    int64 start_timestamp = 3;
+    // 该时段的结束时间戳。
+    // 如果按天聚合，这就是当天的 23:59:59。这有助于前端进行范围查询（created_after/before）
+    int64 end_timestamp = 4;
+    // 封面图 ID，用于在时间轴刻度旁显示缩略图
+    // optional int64 cover_id = 5;
+  }
+  repeated TimeBucket buckets = 1;
+}
+
+message StatisticsRequest {}
+
+
+message StatisticsResponse {
+  message MediaStats {
+    // 媒体数量
+    int32 count = 1;
+    // 占据空间 (单位：Byte)
+    int64 total_size = 2;
+  }
+
+  MediaStats images = 1;
+  MediaStats videos = 2;
+
+  int32 trash_count = 3;
+  int32 untagged_count = 4;
+  int32 favorite_count = 5;
+  int64 total_library_size = 6;
+}
+
+message UpdateMediaCommand {
+  // @required
+  int64 id = 1;
+  // @required
+  string description = 3;
+}
+
+message TrashMediaCommand {
+  // @required
+  repeated int64 media_ids = 1;
+}
+
+message RestoreMediaCommand {
+  // @required
+  repeated int64 media_ids = 1;
+}
+
+message FavoriteMediaCommand {
+  // @required
+  repeated int64 media_ids = 1;
+}
+
+message UnfavoriteMediaCommand {
+  // @required
+  repeated int64 media_ids = 1;
+}
+
+message RestoreAllMediaCommand {}
+
+message PurgeMediaCommand {
+  // @required
+  repeated int64 media_ids = 1;
+}
+
+message EmptyTrashCommand {}
+
+message SetMediaTagsCommand {
+  // @required
+  int64 media_id = 1;
+  // @required
+  repeated int64 tag_ids = 2;
+}
+
+message SetMediaGroupsCommand {
+  // @required
+  int64 media_id = 1;
+  // @required
+  repeated int64 group_ids = 2;
+}
+
+message AttachTagsToMediaCommand {
+  // @required
+  repeated int64 tag_ids = 1;
+  // @required
+  repeated int64 media_ids = 2;
+}
+
+message DetachTagsFromMediaCommand {
+  // @required
+  repeated int64 tag_ids = 1;
+  // @required
+  repeated int64 media_ids = 2;
+}
+
+message AddMediaToGroupsCommand {
+  // @required
+  repeated int64 media_ids = 1;
+  // @required
+  repeated int64 group_ids = 2;
+}
+
+message RemoveMediaFromGroupsCommand {
+  // @required
+  repeated int64 media_ids = 1;
+  // @required
+  repeated int64 group_ids = 2;
+}
+
+message MoveMediaBetweenGroupsCommand {
+  // @required
+  int64 from_group_id = 1;
+  // @required
+  repeated int64 to_group_ids = 2;
+  // @required
+  repeated int64 media_ids = 3;
+}
+
+message MoveMediaBetweenTagsCommand {
+  // @required
+  int64 from_tag_id = 1;
+  // @required
+  repeated int64 to_tag_ids = 2;
+  // @required
+  repeated int64 media_ids = 3;
 }

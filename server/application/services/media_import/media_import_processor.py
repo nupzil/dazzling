@@ -5,6 +5,7 @@ import threading
 from _queue import Empty
 from pathlib import Path
 
+from domain.repositories.media_import_repo import IMediaImportRepository
 from infrastructure.tracing import Timer
 from shared.enums import ImportSourceType
 from infrastructure.config import ConfigManager
@@ -14,7 +15,7 @@ from domain.services.import_service import MediaImportTaskProcessService
 from infrastructure.redis.redis_lock import SimpleRedisLock
 from application.messages import MediaProcessingMessage
 from infrastructure.storage.oss import ObjectStorageSyncClient
-from infrastructure.persistence.repositories import ImportRepository
+from infrastructure.persistence.repositories import TaskRepository
 from infrastructure.messaging import create_sync_rabbitmq_connection, RabbitMQSyncPullQueue
 
 logger = logging.getLogger(__name__)
@@ -24,13 +25,15 @@ class MediaTaskProcessor(Worker):
     def __init__(
         self,
         worker_id: int,
-        repo: ImportRepository,
         lock_mgr: SimpleRedisLock,
+        task_repo: TaskRepository,
+        media_import_repo: IMediaImportRepository,
         config_manager: ConfigManager,
         upload_service: MediaImportTaskProcessService,
         object_storage_sync_client: ObjectStorageSyncClient,
     ):
-        self.repo = repo
+        self.task_repo = task_repo
+        self.media_import_repo = media_import_repo
         self.worker_id = worker_id
         self.lock_mgr = lock_mgr
         self.config_manager = config_manager
@@ -73,7 +76,7 @@ class MediaTaskProcessor(Worker):
         logger.info("拉取到一个任务，尝试获取分布式锁.")
         if not acquired:
             self.pull_queue.reject(delivery_tag=delivery_tag)
-            self.repo.save_import_error_info(
+            self.media_import_repo.save_import_error(
                 error_info={
                     "batch_id": task.batch_id,
                     "file_path": task.file_path,
@@ -85,16 +88,16 @@ class MediaTaskProcessor(Worker):
             logger.warning(f"[Worker-{self.worker_id}] 🚫 Locked, skipped task {task.id}")
             logger.warning("可能存在上传重复文件或并发冲突，任务已跳过（锁被其他 worker 占用）")
         try:
-            self.repo.mark_processing(task.batch_id, message=f"子任务 {task.id} 开始处理")
+            self.task_repo.mark_processing(task.batch_id, message=f"子任务 {task.id} 开始处理")
             logger.info(f"[Worker-{self.worker_id}] Processing task {task.id}...")
             self.process_task(task=task)
             logger.info(f"[Worker-{self.worker_id}] ✅ Task {task.id} done")
-            self.repo.update_progress(task.batch_id, success_count=1, message=f"子任务 {task.id} 完成")
+            self.task_repo.update_progress(task.batch_id, success_count=1, message=f"子任务 {task.id} 完成")
             self.pull_queue.ack(delivery_tag=delivery_tag)
         except Exception as e:
             self.pull_queue.reject(delivery_tag=delivery_tag)
-            self.repo.update_progress(task.batch_id, fail_count=1, message=f"子任务 {task.id} 失败: {e}")
-            self.repo.save_import_error_info(
+            self.task_repo.update_progress(task.batch_id, fail_count=1, message=f"子任务 {task.id} 失败: {e}")
+            self.media_import_repo.save_import_error(
                 error_info={
                     "batch_id": task.batch_id,
                     "file_path": task.file_path,

@@ -1,7 +1,8 @@
 FROM debian:bookworm-slim AS builder
 
 # 安装基本工具
-RUN apt-get update && apt-get install -y \
+RUN sed -i 's/deb.debian.org/mirrors.aliyun.com/g' /etc/apt/sources.list.d/debian.sources && \
+    apt-get update && apt-get install -y \
     curl git bash build-essential \
     && rm -rf /var/lib/apt/lists/*
 
@@ -20,7 +21,8 @@ RUN pixi install --locked
 
 FROM debian:bookworm-slim AS final
 
-RUN apt-get update && apt-get install -y \
+RUN sed -i 's/deb.debian.org/mirrors.aliyun.com/g' /etc/apt/sources.list.d/debian.sources && \
+    apt-get update && apt-get install -y \
     libssl-dev libffi-dev \
     && rm -rf /var/lib/apt/lists/*
 

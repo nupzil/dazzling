@@ -104,6 +104,16 @@ class InvalidOperationError(BaseAppError):
     code = "INVALID_OPERATION_ERROR"
 
 
+class ReorderCollisionError(BaseAppError):
+    http_status = 500
+    code = "REORDER_COLLISION_ERROR"
+
+
+class DataExpiredError(BaseAppError):
+    http_status = 500
+    code = "DATA_EXPIRED_ERROR"
+
+
 T = TypeVar("T")
 
 

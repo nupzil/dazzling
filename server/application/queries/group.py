@@ -4,7 +4,7 @@ from typing import Any
 
 from sqlalchemy import text
 
-from application.contracts.queries.group import GroupQuery
+from application.contracts.queries.group import ListGroupQuery
 from application.contracts.results import GroupStatsResult
 from core import register_query_handler, HandlerProtocol
 from infrastructure.config import ConfigManager
@@ -14,7 +14,7 @@ from infrastructure.storage.oss import OSSURLResolver
 from shared.utils import replace_url_prefix
 
 
-@register_query_handler(GroupQuery)
+@register_query_handler(ListGroupQuery)
 @dataclass
 class GroupStatsQuery(HandlerProtocol):
     config_manager: ConfigManager
@@ -22,7 +22,7 @@ class GroupStatsQuery(HandlerProtocol):
     media_path_resolver: MediaPathResolver
     unit_of_work_factory: UnitOfWorkFactory
 
-    async def handle(self, query: GroupQuery) -> list[GroupStatsResult]:
+    async def handle(self, query: ListGroupQuery) -> list[GroupStatsResult]:
         async with self.unit_of_work_factory.create() as uow:
             sql = dedent(
                 """
@@ -38,8 +38,11 @@ class GroupStatsQuery(HandlerProtocol):
                 SELECT
                     g.id,
                     g.name,
+                    g.position,
                     g.created_at,
+                    g.updated_at,
                     g.description,
+                    MAX(cover_m.id) AS cover_id,
                     COUNT(DISTINCT CASE WHEN m.type = 'image' THEN m.id END) AS image_count,
                     COUNT(DISTINCT CASE WHEN m.type = 'video' THEN m.id END) AS video_count,
                     CASE
@@ -82,7 +85,10 @@ class GroupStatsQuery(HandlerProtocol):
                         id=row["id"],
                         name=row["name"],
                         cover_url=cover_url,
+                        position=row["position"],
+                        cover_id=row["cover_id"],
                         created_at=row["created_at"],
+                        updated_at=row["updated_at"],
                         description=row["description"],
                         image_count=row["image_count"],
                         video_count=row["video_count"],

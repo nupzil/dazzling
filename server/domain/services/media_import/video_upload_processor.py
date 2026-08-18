@@ -1,6 +1,7 @@
 from typing import Tuple
 from dataclasses import dataclass
 
+from domain.repositories.media_import_repo import IMediaImportRepository
 from shared.enums import MediaType
 from infrastructure.idgen import IDGen
 from infrastructure.config import ConfigManager
@@ -8,8 +9,7 @@ from domain.value_objects import SupportedMediaType
 from shared.utils.resolution import get_resolution_level
 from infrastructure.storage.oss import ObjectStorageSyncClient
 from infrastructure.storage.media_storage import MediaStorageFS
-from infrastructure.persistence.repositories import ImportRepository
-from infrastructure.media.similarity_engine import FeatureExtractorService, SimilarityService
+from infrastructure.media.similarity_engine import SimilarityService
 from domain.services.media_import.video_cover_service import VideoCoverService
 from domain.services.media_import.video_frame_analyzer import VideoFrameAnalyzer
 from infrastructure.media.tools.video.metadata import VideoMetadata, get_video_metadata
@@ -26,7 +26,7 @@ class VideoProcessor:
         idgen: IDGen,
         config_manager: ConfigManager,
         media_storage: MediaStorageFS,
-        import_repo: ImportRepository,
+        import_repo: IMediaImportRepository,
         similarity_service: SimilarityService,
         object_storage_sync_client: ObjectStorageSyncClient,
     ):
@@ -58,7 +58,12 @@ class VideoProcessor:
         video_id = self.idgen.generate_id()
         media_id = self.idgen.generate_id()
 
-        media = Media.create(id=media_id, type=MediaType.VIDEO, content_id=video_id)
+        media = Media.create(
+            id=media_id,
+            type=MediaType.VIDEO,
+            content_id=video_id,
+            file_size=metadata.file_size,
+        )
 
         # 先获取相对路径，后面再 copy
         rel_path = self.media_storage.build_rel_path(sha1=metadata.sha1, smt=smt)

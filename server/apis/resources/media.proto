@@ -7,7 +7,7 @@ import "common/objects.proto";
 import "google/protobuf/timestamp.proto";
 import "google/protobuf/duration.proto";
 
-option swift_prefix = "";
+option swift_prefix = "PB";
 
 message MediaIdentifier{
   optional int64 id = 1;
@@ -49,7 +49,6 @@ message Media {
   // @required
   // 修改时间
   google.protobuf.Timestamp updated_at = 9;
-
 
   // 放入回收站的时间
   optional google.protobuf.Timestamp trashed_at = 10;
@@ -96,7 +95,7 @@ message Image{
 
   // @required
   // 文件大小
-  int32 file_size = 8;
+  int64 file_size = 8;
 
   // @required
   // 文件名称（可能是无意义的，但是可能会存在作为备注的信息）
@@ -146,7 +145,7 @@ message Video {
 
   // @required
   // 文件大小
-  int32 file_size = 8;
+  int64 file_size = 8;
 
   // @required
   // 文件名称（可能是无意义的，但是可能会存在作为备注的信息）

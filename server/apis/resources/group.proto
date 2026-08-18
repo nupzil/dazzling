@@ -2,27 +2,29 @@ syntax = "proto3";
 
 package dazzling.resources.group.v1;
 
-import "google/protobuf/wrappers.proto";
 import "google/protobuf/timestamp.proto";
 
-// swift 的输出不要前缀，这样可能需要 message 名称全局唯一
-option swift_prefix = "";
+option swift_prefix = "PB";
 
-message GroupResponse {
+message Group {
   // 分组的唯一标识符
-  int32 id = 1;
+  int64 id = 1;
   // 分组的名称
   string name = 2;
   // 分组的排序位置，数字越小排位越靠前
   int32 position = 3;
-  // Optional 字段在 proto3 中通常使用 Wrapper Types 来表示，这样可以区分未设置和默认值 (0)
-  // 如果 cover_id 可以为 null，使用 google.protobuf.Int32Value
-  // 分组封面的媒体ID，可以是图片或视频的ID。如果为null，表示没有封面。
-  google.protobuf.Int64Value cover_id = 4;
+  // 分组下有多少个媒体
+  int32 media_count = 4;
   // 分组的详细描述
   string description = 5;
+  // 这个属性表示封面对应的媒体
+  // 按照逻辑目前不管用户是否主动设置了封面, 只要分组内存在媒体那么这个值都是会有的
+  // 因为媒体 ID 是雪花 ID, 那么如果此项为 0 就表示没有封面 (一般是空分组才会出现)
+  int64 cover_id = 6;
+  // 封面对应媒体对于的封面图
+  string cover_url = 7;
   // 分组的创建时间
-  google.protobuf.Timestamp created_at = 6;
+  google.protobuf.Timestamp created_at = 8;
   // 分组的最近更新时间
-  google.protobuf.Timestamp updated_at = 7;
+  google.protobuf.Timestamp updated_at = 9;
 }

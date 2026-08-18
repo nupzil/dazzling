@@ -1,12 +1,12 @@
 from typing import Tuple
 from dataclasses import dataclass
 
+from domain.repositories.media_import_repo import IMediaImportRepository
 from shared.enums import MediaType
 from infrastructure.idgen import IDGen
 from domain.value_objects import SupportedMediaType
 from shared.utils.resolution import get_resolution_level
 from infrastructure.media.tools.image.metadata import get_image_info
-from infrastructure.persistence.repositories import ImportRepository
 from infrastructure.media.similarity_engine import SimilarityService
 from infrastructure.media.tools.image.feature import get_image_features
 from infrastructure.persistence.models import Media, Image, ImageFeature
@@ -16,7 +16,7 @@ from infrastructure.storage.media_storage.media_fs import MediaStorageFS
 @dataclass
 class ImageProcessor:
     idgen: IDGen
-    import_repo: ImportRepository
+    import_repo: IMediaImportRepository
     media_storage: MediaStorageFS
     similarity_service: SimilarityService
 
@@ -36,7 +36,12 @@ class ImageProcessor:
         # 先获取相对路径，后面再 copy
         rel_path = self.media_storage.build_rel_path(sha1=metadata.sha1, smt=smt)
 
-        media = Media.create(id=media_id, content_id=image_id, type=MediaType.IMAGE)
+        media = Media.create(
+            id=media_id,
+            content_id=image_id,
+            type=MediaType.IMAGE,
+            file_size=metadata.file_size,
+        )
 
         image = Image.create(
             id=image_id,

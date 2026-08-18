@@ -14,14 +14,24 @@ class MediaFileDiscoverer:
         if not os.path.isdir(source_dir):
             raise FileNotFoundError(f"Invalid media source directory: {source_dir}")
         media_paths = []
-        for entry in os.scandir(source_dir):
-            if ".DS_Store" == Path(entry.path).name:
-                continue
-            smt = SupportedMediaType(entry.path)
-            if entry.is_file() and smt.is_supported():
-                media_paths.append(Path(entry.path))
-            else:
-                print(f"不支持的文件类型：[{smt.mimetype}] {entry.path}")
+        # for entry in os.scandir(source_dir):
+        #     if ".DS_Store" == Path(entry.path).name:
+        #         continue
+        #     smt = SupportedMediaType(entry.path)
+        #     if entry.is_file() and smt.is_supported():
+        #         media_paths.append(Path(entry.path))
+        #     else:
+        #         print(f"不支持的文件类型：[{smt.mimetype}] {entry.path}")
+        for root, _, files in os.walk(source_dir):
+            for file_name in files:
+                if file_name == ".DS_Store":
+                    continue
+                file_path = Path(root) / file_name
+                smt = SupportedMediaType(file_path)
+                if smt.is_supported():
+                    media_paths.append(file_path)
+                else:
+                    print(f"不支持的文件类型：[{smt.mimetype}] {file_path}")
         return media_paths
 
     def move_files_to_pending(self, file_paths: List[Path], target_dir: Path) -> Tuple[Dict[Path, Path], List[Path]]:

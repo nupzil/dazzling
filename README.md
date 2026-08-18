@@ -66,6 +66,16 @@ pixi run autogenerate
 pixi run upgrade
 ```
 
+gRPC 代码生成，目前 gRPC 的支持是将生成的 gRPC 代码作为一个独立的 Python 包来实现的（会将其路径设置到环境变量中）
+
+目前并没有在 Dockerfile 中进行生成，如果有需要需要手动执行命令生成最新的代码（如果没有用到 gRPC 接口不需要的，主要是 iOS 客户端使用）
+
+```
+cd ./server && ./scripts/genproto.sh python      
+```
+
+部署完成可以通过 http://127.0.0.1:8080 访问服务管理页面：minio、rabbitMQ、seq 等。  
+
 ## 配置说明
 
 所有服务配置集中在 .env 文件中，Docker Compose 会自动注入环境变量。
@@ -97,6 +107,15 @@ pixi run upgrade
 * frontend Web 管理界面（使用 Vite + React + Bun）
 
 ## 注意事项
+
+**媒体导入**：目前没有 UI 的控制，需要将需要导入的媒体放在 `MEDIA_IMPORT_SOURCE_DIR` 目录中，然后手动触发导入操作（post /api/v1/admin/medias/imports）
+
+导入失败的媒体将留在 `MEDIA_IMPORT_PENDING_DIR` 目录中，需要管理员手动处理：数据库等查询失败原因、删除 MQ 中的死信、从目录中移除等操作
+
+web 的 `/web/tasks` 页面可以看到导入进度
+
+目前媒体导入期间服务发生重启, 会因为分布式锁, 会锁死1小时左右, 可以手动进入 redis 删除, todo: 后面优化一下 (其实目前其实不需要这个锁)
+
 
 * 后端使用 VGG 与 ResNet 两种模型计算图像特征（用于图片与视频相似度计算）⚠️ 模型总计约 1GB，需缓存，否则每次启动均需重新下载。
 * 容器中 FFmpeg 为隐式依赖，由 scenedetect 库自动下载。

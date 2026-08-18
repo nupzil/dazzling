@@ -6,7 +6,7 @@ from application.contracts.common import Pager
 from shared.enums import MediaType
 
 
-class GroupQuery(BaseModel):
+class ListGroupQuery(BaseModel):
     order_desc: bool = Field(default=False, description="是否倒序排序（顺序由 position 字段控制）")
 
 

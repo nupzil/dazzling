@@ -1,3 +1,4 @@
+from infrastructure.persistence.repositories import TaskRepository
 from .context import AppContext
 from .dependencies import build_dependencies
 
@@ -74,6 +75,7 @@ class AppLifecycle(Lifecycle[AppContext]):
             config_manager=context.config_manager,
             import_task_queue=context.import_task_queue,
             media_file_discoverer=MediaFileDiscoverer(),
+            task_repo=TaskRepository(uow_factory=context.sync_unit_of_work_factory)
         )
 
         # 构建依赖

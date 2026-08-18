@@ -98,3 +98,11 @@ class CursorMediaListResult(BaseModel):
     total: int
     items: List[MediaResult]
     next_cursor: Optional[str]
+
+
+class TimelineResult(BaseModel):
+    count: int = Field(..., description="该时段内的媒体总数")
+    date_str: str = Field(..., description="后端根据当前 Scene 和聚合粒度生成的默认显示字符串")
+    start_timestamp: int = Field(..., description="该时段的起始时间戳（秒/毫秒），用于前端进行自定义格式化或逻辑判断")
+    end_timestamp: int = Field(..., description="该时段的结束时间戳。")
+

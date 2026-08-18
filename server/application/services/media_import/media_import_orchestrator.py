@@ -18,11 +18,13 @@ class MediaImportOrchestrator:
     def __init__(
         self,
         *,
+        task_repo: TaskRepository,
         event_bus: RabbitMQEventBus,
         config_manager: ConfigManager,
         import_task_queue: RabbitMQPushQueue,
         media_file_discoverer: MediaFileDiscoverer,
     ):
+        self.task_repo = task_repo
         self.event_bus = event_bus
         self.config_manager = config_manager
         self.import_task_queue = import_task_queue
@@ -46,7 +48,7 @@ class MediaImportOrchestrator:
         # 创建一个批任务进度
         progress = TaskEntity(title="从目录批量导入媒体", total=len(supported_files), fail=len(failed_moves))
         async with session_factory.create() as uow:
-            progress = await TaskRepository.insert(session=uow.session, entity=progress)
+            progress = await self.task_repo.insert(session=uow.session, entity=progress)
 
         # 添加到导入任务队列
         # ⚠️ Replace direct publish with outbox insertion
@@ -76,7 +78,7 @@ class MediaImportOrchestrator:
         # 创建一个批任务进度
         progress = TaskEntity(title="从目录批量导入媒体", total=len(command.files))
         async with session_factory.create() as uow:
-            progress = await TaskRepository.insert(session=uow.session, entity=progress)
+            progress = await self.task_repo.insert(session=uow.session, entity=progress)
 
         # 添加到导入任务队列
         for file in command.files:

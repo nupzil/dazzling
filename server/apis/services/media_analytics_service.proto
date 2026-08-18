@@ -1,0 +1,55 @@
+syntax = "proto3";
+
+package dazzling.services.mediaAnalytics.v1;
+
+import "resources/media.proto";
+import "common/enums.proto";
+import "google/protobuf/empty.proto";
+
+option swift_prefix = "PB";
+
+service MediaAnalyticsService {
+  // 上报媒体交互行为
+  rpc ReportInteraction(InteractionRequest) returns (google.protobuf.Empty);
+
+  rpc Discover(DiscoverRequest) returns (DiscoverResponse);
+  rpc Trending(TrendingRequest) returns (DiscoverResponse);
+  rpc ShuffleAll(ShuffleRequest) returns (DiscoverResponse);
+}
+
+// 交互行为类型
+message InteractionRequest {
+  enum InteractionType {
+    INTERACTION_TYPE_UNSPECIFIED = 0;
+    // ContextMenu 触发
+    PREVIEW = 1;
+    // 进入详情页
+    DETAIL_VIEW = 2;
+    // 视频播放，value 传百分比 (0-100)
+    VIDEO_PLAY = 3;
+    // 图片缩放，value 传缩放倍率或持续秒数
+    ZOOM_ACTION = 4;
+  }
+  int64 media_id = 1;
+  InteractionType type = 2;
+  // 通用数值字段：百分比、时长或次数
+  optional int32 value = 3;
+}
+
+message ShuffleRequest {
+  optional int32 limit = 1;
+  repeated dazzling.common.enums.v1.MediaType media_types = 2;
+}
+
+message TrendingRequest {
+  optional int32 limit = 1;
+  repeated dazzling.common.enums.v1.MediaType media_types = 2;
+}
+
+message DiscoverRequest {
+  optional int32 limit = 1;
+}
+
+message DiscoverResponse {
+  repeated dazzling.resources.media.v1.Media media = 1;
+}

@@ -1,7 +1,7 @@
 from litestar import get, Controller
 
 from core import Dispatcher
-from application.contracts.queries.tag import MediaStatsQuery
+from application.contracts.queries import MediaStatsQuery
 from interfaces.http.responses import MediaStatsResponse
 
 

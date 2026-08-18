@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Optional
 
 from pydantic import Field
 
@@ -9,7 +10,7 @@ from interfaces.http.responses.base import BaseResponse
 class GroupStatsResponse(BaseResponse):
     id: str = Field(..., description="自增ID")
     name: str = Field(..., description="分组名称")
-    cover_url: str = Field(..., description="相册封面")
+    cover_url: Optional[str] = Field(..., description="相册封面")
     description: str = Field(..., description="分组描述")
     created_at: datetime = Field(..., description="创建时间")
 

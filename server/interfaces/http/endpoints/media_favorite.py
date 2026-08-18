@@ -6,7 +6,7 @@ from core import Dispatcher
 from application.contracts.common import Pager
 from application.contracts.queries import FavoriteMediaQuery
 from interfaces.http.responses import MediaListResponse
-from interfaces.http.requests.favorite import RemoveMediaFromFavoriteRequest, AddMediaToFavoriteRequest
+from interfaces.http.requests.media import UnfavoriteMediaRequest, FavoriteMediaRequest
 
 
 class MediaFavoriteController(Controller):
@@ -20,12 +20,12 @@ class MediaFavoriteController(Controller):
 
     @patch("/", summary="添加媒体到收藏", status_code=204)
     async def mark_media_as_favorite(
-        self, command_dispatcher: Dispatcher, data: Annotated[AddMediaToFavoriteRequest, Body()]
+        self, command_dispatcher: Dispatcher, data: Annotated[FavoriteMediaRequest, Body()]
     ) -> None:
         await command_dispatcher.dispatch(data.into())
 
     @delete("/", summary="取消媒体收藏", status_code=204)
     async def unmark_media_as_favorite(
-        self, command_dispatcher: Dispatcher, data: Annotated[RemoveMediaFromFavoriteRequest, Body()]
+        self, command_dispatcher: Dispatcher, data: Annotated[UnfavoriteMediaRequest, Body()]
     ) -> None:
         await command_dispatcher.dispatch(data.into())

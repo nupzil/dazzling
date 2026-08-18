@@ -17,6 +17,7 @@ class Worker(abc.ABC):
     def clean(self) -> None: ...
 
 
+# fixme 好像退出后, 无法重启了
 class ThreadWorkerManager:
     def __init__(self, worker_factory: Callable[[int], Worker], max_workers: int = 1, idle_timeout: float = 600):
 
@@ -118,6 +119,7 @@ class ThreadWorkerManager:
             )
         finally:
             _logger.info(f"{worker_name} exiting.")
+            self._started = False
             worker_instance.clean()
 
         # 不要马上退出，稍微等等

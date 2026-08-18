@@ -12,7 +12,7 @@ services:
     environment:
       ACCEPT_EULA: y
       # SEQ_API_LISTENURIS: http://0.0.0.0:5341
-      SEQ_FIRSTRUN_ADMINPASSWORD: seq123 # password  admin12345
+      SEQ_FIRSTRUN_ADMINPASSWORD: seq123 # 初始密码 seq123 第一次登录需要修改  admin12345
     volumes:
       - seq_data:/data
     networks:
@@ -100,7 +100,7 @@ services:
       retries: 3
 
   openresty:
-    image: openresty/openresty:1.21.4.1-0-alpine
+    image: openresty/openresty:1.25.3.1-alpine
     restart: unless-stopped
     networks:
       my_net:
@@ -108,6 +108,7 @@ services:
           - openresty
     ports:
       - "${OPENRESTY_PORT}:8080"
+      # http 8080 grpc 8001
     environment:
       SIGN_SECRET: "${OPENRESTY_SIGN_SECRET}"
     volumes:
@@ -174,8 +175,8 @@ services:
         aliases:
           - postgres
     volumes:
-      - /etc/timezone:/etc/timezone:ro
-      - /etc/localtime:/etc/localtime:ro
+#      - /etc/timezone:/etc/timezone:ro
+#      - /etc/localtime:/etc/localtime:ro
       - postgres_data:/var/lib/postgresql/data
       - ./deploy/postgres/postgresql.conf:/etc/postgresql/postgresql.conf
     ports:
@@ -207,6 +208,11 @@ services:
       options:
         max-size: "10m"
         max-file: "3"
+    deploy:
+      resources:
+        limits:
+          cpus: '4.0'
+          memory: 8G
     ports:
       - "${SERVER_PORT}:${SERVER_PORT}"
     depends_on:
@@ -250,7 +256,7 @@ services:
       MEDIA_IMPORT_PENDING_DIR: "/data/data/pending"  # 特殊目录-待任务队列处理的导入文件存储目录 使用了 rename 不能挂载两个目录
     volumes:
       - torch_cache:/root/.cache/torch
-      - /etc/localtime:/etc/localtime:ro
+#      - /etc/localtime:/etc/localtime:ro
       - "${DISK_CHECK_PATH}:/host-root:ro" # 需要计算磁盘可用空间的
       - "${SERVER_DATA_DIR}:/data/data"
       - "${MEDIA_STORAGE_DIR}:/data/assets"

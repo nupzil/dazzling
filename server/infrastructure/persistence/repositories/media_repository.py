@@ -1,145 +1,241 @@
-from typing import Tuple, List, Optional
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import delete, select, or_, and_, update, func
+from typing import Optional
+from sqlalchemy import delete, select, or_, update, func, and_
 from sqlalchemy.dialects.postgresql import insert
 
 from domain.entities import MediaEntity
-from domain.value_objects.media_identifier import MediaIdentifier
+from domain.repositories.media_repo import IMediaRepository
 from infrastructure.persistence.models import (
     Media,
     Image,
     Video,
     ImageFeature,
-    Tag,
     VideoFeature,
     VideoFrameFeature,
     MediaTagAssociation,
-    Group,
     MediaGroupAssociation,
 )
+from shared.enums import MediaType
 
 
-class MediaRepository:
+class MediaRepository(IMediaRepository):
 
-    @staticmethod
-    async def contains(session: AsyncSession, *, identifier: MediaIdentifier) -> bool:
-        stmt = select(1).select_from(Media)
-        if identifier.id:
-            stmt.where(Media.id == identifier.id)
-        elif identifier.sha1:
-            stmt = (
-                stmt.join(Media.image)
-                .join(Media.video)
-                .where(or_(Image.sha1 == identifier.sha1, Video.sha1 == identifier.sha1))
-            )
-        else:
-            raise NotImplementedError
+    async def exists(self, session, *, media_id: int) -> bool:
+        stmt = (
+            select(1)
+            .select_from(Media)
+            .where(Media.id == media_id)
+        )
         result = await session.execute(stmt)
         return result.first() is not None
 
-    @staticmethod
-    async def get_by_id(session: AsyncSession, *, media_id: int) -> Optional[MediaEntity]:
+    async def exists_by_sha1(self, session, *, sha1: str) -> bool:
+        stmt = (
+            select(1)
+            .select_from(Media)
+            .join(Media.image)
+            .join(Media.video)
+            .where(or_(Image.sha1 == sha1, Video.sha1 == sha1))
+        )
+        result = await session.execute(stmt)
+        return result.first() is not None
+
+    async def get(self, session, *, media_id: int) -> Optional[MediaEntity]:
         result = await session.execute(select(Media).where(Media.id == media_id))
         item: Media = result.scalar_one_or_none()
         if item is None:
             return None
         return item.to_entity()
 
-    @staticmethod
-    async def get_by_ids(session: AsyncSession, *, media_ids: List[int]) -> List[MediaEntity]:
-        result = await session.execute(select(Media).where(Media.id.in_(media_ids)))
-        return [media.to_entity() for media in result.scalars().all()]
-
-    @staticmethod
-    async def get_favorite_medias_by_ids(session: AsyncSession, *, media_ids: List[int]) -> List[MediaEntity]:
-        result = await session.execute(select(Media).where(Media.id.in_(media_ids)).where(Media.is_favorite == True))
-        return [media.to_entity() for media in result.scalars().all()]
-
-    @staticmethod
-    async def get_trash_medias_by_ids(session: AsyncSession, *, media_ids: List[int]) -> List[MediaEntity]:
-        result = await session.execute(select(Media).where(Media.id.in_(media_ids)).where(Media.is_trashed == True))
-        return [media.to_entity() for media in result.scalars().all()]
-
-    @staticmethod
-    async def get_trash_medias(session: AsyncSession) -> List[MediaEntity]:
-        result = await session.execute(select(Media).where(Media.is_trashed == True))
-        return [media.to_entity() for media in result.scalars().all()]
-
-    @staticmethod
-    async def get_deleted_media_list(session: AsyncSession) -> List[MediaEntity]:
-        result = await session.execute(
-            select(Media).join(Media.video).join(Media.image).where(Media.deleted_at.isnot(None))
+    async def get_many(self, session, *, media_ids: list[int]) -> list[MediaEntity]:
+        stmt = (
+            select(Media)
+            .where(Media.id.in_(media_ids))
         )
+        result = await session.execute(stmt)
         return [media.to_entity() for media in result.scalars().all()]
 
-    @staticmethod
-    async def insert_image_media(session: AsyncSession, *, media: Media, image: Image, image_feature: ImageFeature):
-        session.add(image)
-        session.add(media)
-        session.add(image_feature)
-
-    @staticmethod
-    async def insert_video_media(session: AsyncSession, args: Tuple[Media, Video, VideoFeature, VideoFrameFeature]):
-        media, video, video_feature, video_frame_feature = args
-        session.add(video)
-        session.add(media)
-        session.add(video_feature)
-        session.add(video_frame_feature)
-
-    @staticmethod
-    async def update(session: AsyncSession, *, media: MediaEntity) -> None:
-        await session.merge(Media.from_entity(media))
-
-    @staticmethod
-    async def delete(session: AsyncSession, *, media_list: List[MediaEntity]) -> None:
-        ids = [item.id for item in media_list]
-        content_ids = [item.content_id for item in media_list]
-        if not ids:
+    async def save(self, session, *, media: MediaEntity) -> None:
+        if not media.is_dirty:
             return
-        # 其他的关联数据应该会自动删除
-        await session.execute(delete(Media).where(Media.id.in_(ids)))
-        await session.execute(delete(Image).where(Image.id.in_(content_ids)))
-        await session.execute(delete(Video).where(Video.id.in_(content_ids)))
 
-    @staticmethod
-    async def bulk_mark_deleted(session: AsyncSession, *, media_list: List[MediaEntity]) -> None:
-        if not media_list:
-            return
-        do_ids = [item.id for item in media_list]
-        await session.execute(
-            update(Media).where(Media.id.in_(do_ids), Media.deleted_at == None).values(deleted_at=func.now())
+        stmt = (
+            update(Media)
+            .where(Media.id == media.id)
+            .values(**media.get_dirty_fields())
         )
 
-    @classmethod
-    async def clean_trash(cls, session: AsyncSession) -> None:
-        rows = await session.execute(select(Media).where(Media.is_trashed == True))
-        medias: List[Media] = rows.scalars().all()
+        await session.execute(stmt)
+        media.mark_persisted()
 
-        await cls.bulk_mark_deleted(session=session, media_list=medias)
+    async def delete(self, session, *, media_ids: list[int]) -> None:
+        if not media_ids:
+            return
+        # --- 1. 准备数据：通过 media_ids 找到所有的 content_ids 和类型 ---
+        # 先把需要删除的对应关系查出来，避免后续多次扫描 Media 表
+        stmt = select(Media.content_id, Media.media_type).where(Media.id.in_(media_ids))
+        result = await session.execute(stmt)
+        rows = result.all()
 
-    @classmethod
-    async def delete_trash_items(cls, session: AsyncSession, *, media_ids: List[int]) -> None:
-        rows = await session.execute(select(Media).where(Media.is_trashed == True, Media.id.in_(media_ids)))
-        medias: List[Media] = rows.scalars().all()
-        await cls.bulk_mark_deleted(session=session, media_list=medias)
+        image_content_ids = [r.content_id for r in rows if r.media_type == MediaType.IMAGE]
+        video_content_ids = [r.content_id for r in rows if r.media_type == MediaType.VIDEO]
 
-    @staticmethod
-    async def get_tag_ids_for_media(session: AsyncSession, *, media_id: int) -> List[int]:
-        result = await session.execute(
-            select(Tag.id).join(
-                MediaTagAssociation,
-                and_(MediaTagAssociation.tag_id == Tag.id, MediaTagAssociation.media_id == media_id),
+        # --- 2. 删除最底层的 Feature 数据 ---
+        # 删除 ImageFeature
+        if image_content_ids:
+            await session.execute(
+                delete(ImageFeature).where(ImageFeature.image_id.in_(image_content_ids))
             )
+
+        # 删除 Video 相关 Feature
+        if video_content_ids:
+            await session.execute(
+                delete(VideoFeature).where(VideoFeature.video_id.in_(video_content_ids))
+            )
+            await session.execute(
+                delete(VideoFrameFeature).where(VideoFrameFeature.video_id.in_(video_content_ids))
+            )
+
+        # --- 3. 删除 Content 数据 (Image/Video) ---
+        if image_content_ids:
+            await session.execute(delete(Image).where(Image.id.in_(image_content_ids)))
+        if video_content_ids:
+            await session.execute(delete(Video).where(Video.id.in_(video_content_ids)))
+
+        # --- 4. 删除中间表关联 (Tag/Group) ---
+        await session.execute(
+            delete(MediaTagAssociation).where(MediaTagAssociation.media_id.in_(media_ids))
         )
-        return result.scalars().all()
+        await session.execute(
+            delete(MediaGroupAssociation).where(MediaGroupAssociation.media_id.in_(media_ids))
+        )
 
-    @staticmethod
-    async def add_tags_to_media(session: AsyncSession, *, media_id: int, tags: List[int]) -> None:
-        data = [MediaTagAssociation.create(tag_id=tag_id, media_id=media_id) for tag_id in tags]
-        session.add_all(data)
+        final_stmt = delete(Media).where(Media.id.in_(media_ids))
+        res = await session.execute(final_stmt, execution_options={"synchronize_session": False})
+        return res.rowcount
 
-    @staticmethod
-    async def bulk_add_tags(session: AsyncSession, *, media_ids: List[int], tag_ids: List[int]) -> None:
+    # ------------------------ 状态 ------------------------
+
+    async def is_modifiable(self, session, *, media_id: int) -> bool:
+        stmt = (
+            select(1)
+            .select_from(Media)
+            .where(Media.id == media_id)
+            .where(Media.is_trashed.is_(False))
+            .where(Media.deleted_at.is_(None))
+        )
+        result = await session.execute(stmt)
+        return result.first() is not None
+
+    async def get_unmodifiable_ids(self, session, *, media_ids: list[int]) -> set[int]:
+        if not media_ids:
+            return set()
+        stmt = (
+            select(Media.id)
+            .where(Media.id.in_(media_ids))
+            .where(or_(Media.is_trashed.is_(True), Media.deleted_at.isnot(None)))
+        )
+        result = await session.execute(stmt)
+        return set(result.scalars().all())
+
+    async def get_all_trashed_media(self, session) -> list[int]:
+        stmt = (
+            select(Media.id)
+            .where(and_(Media.is_trashed.is_(True), Media.deleted_at.is_(None)))
+        )
+        result = await session.execute(stmt)
+        return list(result.scalars().all())
+
+    # 移入回收站
+    async def trash(self, session, *, media_ids: list[int]) -> None:
+        stmt = (
+            update(Media)
+            # 因为有修改时间, 所以需要加上这个判断
+            .where(Media.is_trashed.is_(False))
+            .where(Media.id.in_(media_ids))
+            .values(trashed_at=func.now(), is_trashed=True)
+        )
+        await session.execute(stmt)
+
+    # 从回收站恢复
+    # 如果 media_ids 为 None，则恢复当前用户回收站内的所有文件。
+    async def restore(self, session, *, media_ids: Optional[list[int]] = None) -> int:
+        stmt = (
+            update(Media)
+            .where(Media.is_trashed.is_(True))
+            .where(Media.deleted_at.is_(None))  # 只能恢复尚未标记删除的内容
+            .values(is_trashed=False, trashed_at=None)
+        )
+
+        if media_ids is not None:
+            if not media_ids:
+                return 0
+            stmt = stmt.where(Media.id.in_(media_ids))
+
+        result = await session.execute(stmt)
+        return result.rowcount
+
+    async def clean_trash(self, session) -> None:
+        stmt = (
+            update(Media)
+            .where(Media.is_trashed.is_(True))
+            .where(Media.deleted_at.is_(None))
+            .values(deleted_at=func.now(), is_trashed=False)  # 此处不修改状态应该也没问题
+        )
+        await session.execute(stmt)
+
+    async def favorite(self, session, *, media_ids: list[int]) -> None:
+        if not media_ids:
+            return
+        stmt = (
+            update(Media)
+            .where(Media.id.in_(media_ids))
+            .where(Media.is_favorite.is_(False))
+            .values(is_favorite=True, favorite_at=func.now())
+        )
+        await session.execute(stmt)
+
+    async def unfavorite(self, session, *, media_ids: list[int]) -> None:
+        if not media_ids:
+            return
+        stmt = (
+            update(Media)
+            .where(Media.id.in_(media_ids))
+            .where(Media.is_favorite.is_(True))
+            .values(is_favorite=False, favorite_at=None)
+        )
+        await session.execute(stmt)
+
+    # 标记删除 - 任何媒体都可以不限定是回收站内的
+    async def mark_deleted(self, session, *, media_ids: list[int]) -> None:
+        if not media_ids:
+            return
+        stmt = (
+            update(Media)
+            .where(Media.id.in_(media_ids))
+            .where(Media.deleted_at.is_(None))
+            .values(deleted_at=func.now())
+        )
+        await session.execute(stmt)
+
+    # ------------------------ 关系 ------------------------
+
+    async def get_tag_ids(self, session, *, media_id: int) -> list[int]:
+        stmt = (
+            select(MediaTagAssociation.tag_id)
+            .where(MediaGroupAssociation.media_id == media_id)
+        )
+        result = await session.execute(stmt)
+        return list(result.scalars().all())
+
+    async def get_group_ids(self, session, *, media_id: int) -> list[int]:
+        stmt = (
+            select(MediaGroupAssociation.group_id)
+            .where(MediaGroupAssociation.media_id == media_id)
+        )
+        result = await session.execute(stmt)
+        return list(result.scalars().all())
+
+    async def attach_tags(self, session, *, media_ids: list[int], tag_ids: list[int]) -> None:
         stmt = (
             insert(MediaTagAssociation)
             .values([{"media_id": media_id, "tag_id": tag_id} for media_id in media_ids for tag_id in tag_ids])
@@ -147,118 +243,17 @@ class MediaRepository:
         )
         await session.execute(stmt)
 
-    @staticmethod
-    async def bulk_add_groups(session: AsyncSession, *, media_ids: List[int], group_ids: List[int]) -> None:
+    async def detach_tags(self, session, *, media_ids: list[int], tag_ids: list[int]) -> None:
         stmt = (
-            insert(MediaGroupAssociation)
-            .values([{"media_id": media_id, "group_id": group_id} for media_id in media_ids for group_id in group_ids])
-            .on_conflict_do_nothing(index_elements=["media_id", "group_id"])
+            delete(MediaTagAssociation)
+            .where(MediaTagAssociation.tag_id.in_(tag_ids))
+            .where(MediaTagAssociation.media_id.in_(media_ids))
         )
         await session.execute(stmt)
 
-    @staticmethod
-    async def remove_tags_from_media(session: AsyncSession, *, media_id: int, tags: List[int]) -> None:
-        await session.execute(
+    async def clear_tags(self, session, *, media_ids: list[int]) -> None:
+        stmt = (
             delete(MediaTagAssociation)
-            .where(MediaTagAssociation.media_id == media_id)
-            .where(MediaTagAssociation.tag_id.in_(tags))
+            .where(MediaTagAssociation.media_id.in_(media_ids))
         )
-
-    @staticmethod
-    async def bulk_trash(session: AsyncSession, *, media_list: List[MediaEntity]) -> None:
-        if not media_list:
-            return
-        do_ids = [item.id for item in media_list]
-        await session.execute(
-            update(Media)
-            .where(Media.id.in_(do_ids), Media.is_trashed == False)
-            .values(is_trashed=True, trashed_at=func.now())
-        )
-
-    @staticmethod
-    async def bulk_restore(session: AsyncSession, *, media_list: List[MediaEntity]) -> None:
-        if not media_list:
-            return
-        do_ids = [item.id for item in media_list]
-        await session.execute(
-            update(Media)
-            .where(Media.id.in_(do_ids), Media.is_trashed == True)
-            .values(is_trashed=False, trashed_at=None)
-        )
-
-    @staticmethod
-    async def bulk_favorite(session: AsyncSession, *, media_list: List[MediaEntity]) -> None:
-        if not media_list:
-            return
-        do_ids = [item.id for item in media_list]
-        await session.execute(
-            update(Media)
-            .where(Media.id.in_(do_ids), Media.is_favorite == False)
-            .values(is_favorite=True, favorite_at=func.now())
-        )
-
-    @staticmethod
-    async def bulk_unfavorite(session: AsyncSession, *, media_list: List[MediaEntity]) -> None:
-        if not media_list:
-            return
-        do_ids = [item.id for item in media_list]
-        await session.execute(
-            update(Media)
-            .where(Media.id.in_(do_ids), Media.is_favorite == True)
-            .values(is_favorite=False, favorite_at=None)
-        )
-
-    @staticmethod
-    async def get_group_ids_for_media(session: AsyncSession, *, media_id: int) -> List[int]:
-        result = await session.execute(
-            select(Group.id).join(
-                MediaGroupAssociation,
-                and_(MediaGroupAssociation.group_id == Group.id, MediaGroupAssociation.media_id == media_id),
-            )
-        )
-        return result.scalars().all()
-
-    @staticmethod
-    async def add_groups_to_media(session: AsyncSession, *, media_id: int, groups: List[int]) -> None:
-        # todo 分组内媒体的排序
-        data = [MediaGroupAssociation.create(group_id=group_id, media_id=media_id, position=0) for group_id in groups]
-        session.add_all(data)
-        await session.flush()
-
-    @staticmethod
-    async def remove_groups_from_media(session: AsyncSession, *, media_id: int, groups: List[int]) -> None:
-        await session.execute(
-            delete(MediaGroupAssociation)
-            .where(MediaGroupAssociation.media_id == media_id)
-            .where(MediaGroupAssociation.group_id.in_(groups))
-        )
-
-    @staticmethod
-    async def move_media_between_tags(
-        session: AsyncSession,
-        *,
-        from_tag_id: int,
-        to_tag_ids: List[int],
-        media_ids: List[int],
-    ) -> None:
-        await session.execute(
-            delete(MediaTagAssociation).where(
-                MediaTagAssociation.media_id.in_(media_ids), MediaTagAssociation.tag_id == from_tag_id
-            )
-        )
-        await MediaRepository.bulk_add_tags(session, media_ids=media_ids, tag_ids=to_tag_ids)
-
-    @staticmethod
-    async def move_media_between_groups(
-        session: AsyncSession,
-        *,
-        from_group_id: int,
-        to_group_ids: List[int],
-        media_ids: List[int],
-    ) -> None:
-        await session.execute(
-            delete(MediaGroupAssociation).where(
-                MediaGroupAssociation.media_id.in_(media_ids), MediaGroupAssociation.group_id == from_group_id
-            )
-        )
-        await MediaRepository.bulk_add_groups(session, media_ids=media_ids, group_ids=to_group_ids)
+        await session.execute(stmt)

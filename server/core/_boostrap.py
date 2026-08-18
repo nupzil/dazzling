@@ -21,8 +21,8 @@ async def boostrap() -> LifecycleCoordinator:
     framework.register_dynamic_import_paths(paths="application/commands/*.py")
 
     # 领域事件与应用层事件 - 这里只是添加信息，setup 方法中才会真正 import
-    framework.register_dynamic_import_paths(paths="domain/events/*.py")
-    framework.register_dynamic_import_paths(paths="application/events/*.py")
+    framework.register_dynamic_import_paths(paths="application/app_event_handlers/*.py")
+    framework.register_dynamic_import_paths(paths="application/domain_event_handlers/*.py")
     # 定时任务
     framework.register_dynamic_import_paths(paths="application/tasks/*.py")
 

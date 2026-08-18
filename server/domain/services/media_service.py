@@ -1,115 +1,176 @@
-from typing import Optional, List
+from dataclasses import dataclass
 
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select
 
+from domain.entities import GroupEntity
+from domain.repositories.group_repo import IGroupRepository
+from domain.repositories.media_repo import IMediaRepository
+from infrastructure.persistence.models import Group, Media, MediaGroupAssociation
 from shared.exceptions import NotFoundError
-from domain.entities import MediaEntity
-from application.contracts.commands.media import (
-    DeleteMediaCommand,
-    SetGroupsToMediaCommand,
-    AddTagsToMediasCommand,
-    AddGroupsToMediasCommand,
-    MoveMediaBetweenTagsCommand,
-    MoveMediaBetweenGroupsCommand,
-)
-from domain.value_objects.media_identifier import MediaIdentifier
-from infrastructure.persistence.repositories import MediaRepository
-from application.contracts.commands import (
-    UpdateMediaCommand,
-    SetTagsToMediaCommand,
-    AddTagsToMediaCommand,
-    RemoveTagsFromMediaCommand,
-)
 
 
+@dataclass
 class MediaService:
+    media_repo: IMediaRepository
+    group_repo: IGroupRepository
 
-    async def update(self, *, session: AsyncSession, command: UpdateMediaCommand):
-        entity: Optional[MediaEntity] = await MediaRepository.get_by_id(session=session, media_id=command.media_id)
-        if not entity:
-            raise NotFoundError(f"找不到对应的 Media {command.media_id}")
-
-        entity.update_description(description=command.description)
-        await MediaRepository.update(session=session, media=entity)
-
-    async def delete(self, *, session: AsyncSession, command: DeleteMediaCommand):
-        items: List[MediaEntity] = await MediaRepository.get_by_ids(session=session, media_ids=command.media_ids)
-        if not items:
+    # ---------------------------- 状态管理 ----------------------------
+    async def favorite(self, session, media_ids: list[int]):
+        if not media_ids:
             return
-        await MediaRepository.bulk_mark_deleted(session, media_list=items)
+        invalid_exists = await self.media_repo.get_unmodifiable_ids(session, media_ids=media_ids)
+        if invalid_exists:
+            raise PermissionError("存在不可修改的项目（已删除或在回收站），操作已中止。")
+        await self.media_repo.favorite(session, media_ids=media_ids)
 
-    async def set_tags(self, *, session: AsyncSession, command: SetTagsToMediaCommand) -> None:
-        media: Optional[MediaEntity] = await MediaRepository.get_by_id(session=session, media_id=command.media_id)
-        if not media:
-            raise NotFoundError(f"找不到对应的 Media {command.media_id}")
+    async def unfavorite(self, session, media_ids: list[int]):
+        if not media_ids:
+            return
+        invalid_exists = await self.media_repo.get_unmodifiable_ids(session, media_ids=media_ids)
+        if invalid_exists:
+            raise PermissionError("存在不可修改的项目（已删除或在回收站），操作已中止。")
+        await self.media_repo.unfavorite(session, media_ids=media_ids)
 
-        existing_tag_ids = await MediaRepository.get_tag_ids_for_media(session, media_id=command.media_id)
+    # ---------------------------- 标签关系 ----------------------------
 
-        to_add, to_remove = media.compute_tag_diff(existing=existing_tag_ids, desired=command.tag_ids)
+    async def add_tags_to_media(self, session, media_ids: list[int], tag_ids: list[int]):
+        invalid_exists = await self.media_repo.get_unmodifiable_ids(session, media_ids=media_ids)
+        if invalid_exists:
+            raise PermissionError("存在不可修改的项目（已删除或在回收站），操作已中止。")
+        await self.media_repo.attach_tags(session, media_ids=media_ids, tag_ids=tag_ids)
 
-        if to_add:
-            await MediaRepository.add_tags_to_media(session, media_id=command.media_id, tags=to_add)
+    async def replace_media_tags(self, session, media_id: int, tag_ids: list[int]):
+        entity = await self.media_repo.get(session=session, media_id=media_id)
+        if not entity:
+            raise NotFoundError(f"找不到对应的 Media {media_id}")
+        # 检查是否允许修改
+        entity.validate_modifiable()
+        await self.media_repo.clear_tags(session, media_ids=[media_id])
+        await self.media_repo.attach_tags(session, media_ids=[media_id], tag_ids=tag_ids)
 
-        if to_remove:
-            await MediaRepository.remove_tags_from_media(session, media_id=command.media_id, tags=to_remove)
+    async def remove_tags_from_media(self, session, media_ids: list[int], tag_ids: list[int]):
+        # 需要先统一检查所有的媒体是否是可修改的.
+        invalid_exists = await self.media_repo.get_unmodifiable_ids(session, media_ids=media_ids)
+        if invalid_exists:
+            raise PermissionError("存在不可修改的项目（已删除或在回收站），操作已中止。")
+        await self.media_repo.detach_tags(session, media_ids=media_ids, tag_ids=tag_ids)
 
-    async def add_tags(self, *, session: AsyncSession, command: AddTagsToMediaCommand) -> None:
-        """
-        与数据库比较如果存在多余的标签则新增，否则无视
-        todo 支持使用 TagIdentifier 作为标签参数
-        1、todo 如果使用的是 TagIdentifier.name 标签不存在就先新增标签再添加
-        """
-        media: Optional[MediaEntity] = await MediaRepository.get_by_id(session=session, media_id=command.media_id)
-        if not media:
-            raise NotFoundError(f"找不到对应的 Media {command.media_id}")
+    async def move_media_between_tags(self, session, media_ids: list[int], from_tag: int, to_tags: list[int]):
+        # 需要先统一检查所有的媒体是否是可修改的.
+        invalid_exists = await self.media_repo.get_unmodifiable_ids(session, media_ids=media_ids)
+        if invalid_exists:
+            raise PermissionError("存在不可修改的项目（已删除或在回收站），操作已中止。")
+        await self.media_repo.detach_tags(session, media_ids=media_ids, tag_ids=[from_tag])
+        await self.media_repo.attach_tags(session, media_ids=media_ids, tag_ids=to_tags)
 
-        existing_tag_ids = await MediaRepository.get_tag_ids_for_media(session, media_id=command.media_id)
+    # ---------------------------- 分组关系 ----------------------------
 
-        to_add, _ = media.compute_tag_diff(existing=existing_tag_ids, desired=command.tag_ids)
+    async def add_media_to_groups(self, session, media_ids: list[int], group_ids: list[int]):
+        # 需要先统一检查所有的媒体是否是可修改的.
+        invalid_exists = await self.media_repo.get_unmodifiable_ids(session, media_ids=media_ids)
+        if invalid_exists:
+            raise PermissionError("存在不可修改的项目（已删除或在回收站），操作已中止。")
+        # 这个操作可能涉及分组的封面变化的
+        entities = await self.group_repo.get_many(session, group_ids=group_ids)
+        all_members_map = await self.group_repo.get_group_members_map(session, group_ids=group_ids)
 
-        if to_add:
-            await MediaRepository.add_tags_to_media(session, media_id=command.media_id, tags=list(to_add))
+        for entity in entities:
+            entity.sync_members(all_members_map.get(entity.id, []))
+            entity.add_members(media_ids=media_ids)
+            await self.group_repo.save(session, group=entity)
 
-    async def remove_tags(self, *, session: AsyncSession, command: RemoveTagsFromMediaCommand) -> None:
-        if not await MediaRepository.contains(session=session, identifier=MediaIdentifier(id=command.media_id)):
-            raise NotFoundError(f"找不到对应的 Media {command.media_id}")
+    async def replace_media_groups(self, session, media_id: int, group_ids: list[int]):
+        entity = await self.media_repo.get(session=session, media_id=media_id)
+        if not entity:
+            raise NotFoundError(f"找不到对应的 Media {media_id}")
+        # 检查是否允许修改
+        entity.validate_modifiable()
+        # 其他业务流程
+        current_group_ids = await self.media_repo.get_group_ids(session, media_id=media_id)
+        target_set = set(group_ids)
+        current_set = set(current_group_ids)
 
-        if command.tag_ids:
-            await MediaRepository.remove_tags_from_media(session, media_id=command.media_id, tags=command.tag_ids)
+        ids_to_add = list(target_set - current_set)
+        ids_to_remove = list(current_set - target_set)
 
-    async def set_groups(self, *, session: AsyncSession, command: SetGroupsToMediaCommand) -> None:
-        media: Optional[MediaEntity] = await MediaRepository.get_by_id(session=session, media_id=command.media_id)
-        if not media:
-            raise NotFoundError(f"找不到对应的 Media {command.media_id}")
+        if ids_to_remove:
+            remove_entities = await self.group_repo.get_many(session, group_ids=ids_to_remove)
+            remove_members_map = await self.group_repo.get_group_members_map(session, group_ids=ids_to_remove)
+            for entity in remove_entities:
+                entity.sync_members(remove_members_map.get(entity.id, []))
+                entity.remove_members([media_id])
+                await self.group_repo.save(session, group=entity)
 
-        existing_tag_ids = await MediaRepository.get_group_ids_for_media(session, media_id=command.media_id)
+        if ids_to_add:
+            add_entities = await self.group_repo.get_many(session, group_ids=ids_to_add)
+            add_members_map = await self.group_repo.get_group_members_map(session, group_ids=ids_to_add)
+            for entity in add_entities:
+                entity.sync_members(add_members_map.get(entity.id, []))
+                entity.add_members([media_id])
+                await self.group_repo.save(session, group=entity)
 
-        to_add, to_remove = media.compute_tag_diff(existing=existing_tag_ids, desired=command.group_ids)
+    async def remove_media_from_groups(self, session, media_ids: list[int], group_ids: list[int]):
+        # 需要先统一检查所有的媒体是否是可修改的.
+        invalid_exists = await self.media_repo.get_unmodifiable_ids(session, media_ids=media_ids)
+        if invalid_exists:
+            raise PermissionError("存在不可修改的项目（已删除或在回收站），操作已中止。")
 
-        if to_add:
-            await MediaRepository.add_groups_to_media(session, media_id=command.media_id, groups=to_add)
+        entities = await self.group_repo.get_many(session, group_ids=group_ids)
+        all_members_map = await self.group_repo.get_group_members_map(session, group_ids=group_ids)
 
-        if to_remove:
-            await MediaRepository.remove_groups_from_media(session, media_id=command.media_id, groups=to_remove)
+        for entity in entities:
+            entity.sync_members(all_members_map.get(entity.id, []))
+            entity.remove_members(media_ids=media_ids)
+            await self.group_repo.save(session, group=entity)
 
-    async def bulk_add_tags(self, *, session: AsyncSession, command: AddTagsToMediasCommand) -> None:
-        await MediaRepository.bulk_add_tags(session, media_ids=command.media_ids, tag_ids=command.tag_ids)
+    async def move_media_between_groups(self, session, media_ids: list[int], from_group: int, to_group_ids: list[int]):
+        media_ids = list(set(media_ids))
+        target_ids = [tid for tid in set(to_group_ids) if tid != from_group]
+        if not media_ids or not target_ids:
+            return
+        # 需要先统一检查所有的媒体是否是可修改的.
+        invalid_exists = await self.media_repo.get_unmodifiable_ids(session, media_ids=media_ids)
+        if invalid_exists:
+            raise PermissionError("存在不可修改的项目（已删除或在回收站），操作已中止。")
 
-    async def bulk_add_groups(self, *, session: AsyncSession, command: AddGroupsToMediasCommand) -> None:
-        await MediaRepository.bulk_add_groups(session, media_ids=command.media_ids, group_ids=command.group_ids)
+        all_group_ids = [from_group] + target_ids
+        all_members_map = await self.group_repo.get_group_members_map(session, group_ids=all_group_ids)
+        source_entity = await self.group_repo.get(session, group_id=from_group)
+        if not source_entity:
+            raise NotFoundError(f"找不到对应的源分组: {from_group}")
 
-    async def move_media_between_tags(self, *, session: AsyncSession, command: MoveMediaBetweenTagsCommand) -> None:
-        await MediaRepository.move_media_between_tags(
-            session,
-            media_ids=command.media_ids,
-            to_tag_ids=command.to_tags,
-            from_tag_id=command.from_tag,
-        )
+        source_entity.sync_members(all_members_map.get(from_group, []))
+        source_entity.remove_members(media_ids=media_ids)
+        await self.group_repo.save(session, group=source_entity)
 
-    async def move_media_between_groups(self, *, session: AsyncSession, command: MoveMediaBetweenGroupsCommand) -> None:
-        await MediaRepository.move_media_between_groups(
-            session,
-            media_ids=command.media_ids,
-            to_group_ids=command.to_groups,
-            from_group_id=command.from_group,
-        )
+        add_entities = await self.group_repo.get_many(session, group_ids=target_ids)
+        for entity in add_entities:
+            entity.sync_members(all_members_map.get(entity.id, []))
+            entity.add_members(media_ids=media_ids)
+            await self.group_repo.save(session, group=entity)
+
+    # 恢复这个操作挺复杂的, 调用方先查出所有回收站内的媒体吧, 方便复用
+    async def restore(self, session, media_ids: list[int]):
+        if len(media_ids) != len(set(media_ids)):
+            raise ValueError("存在重复数据")
+        # 先进行分组 position 的恢复, 插入到分组的最后
+        group_media_map = await self.group_repo.get_group_media_map(session, media_ids=media_ids)
+        if not group_media_map:
+            return
+        all_group_ids = [e[0] for e in group_media_map]
+        max_pos_map = await self.group_repo.get_group_members_max_position(session, group_ids=all_group_ids)
+        all_updates = []
+        for g_id, m_ids in group_media_map:
+            current_max = max_pos_map.get(g_id) or 0
+            group_updates = GroupEntity.calculate_restore_positions(
+                group_id=g_id,
+                media_ids=m_ids,
+                current_max_pos=current_max,
+            )
+            all_updates.extend(group_updates)
+        if all_updates:
+            await self.group_repo.bulk_update_member_positions(session, update_data=all_updates)
+
+        # 移出回收站
+        await self.media_repo.restore(session, media_ids=media_ids)
+

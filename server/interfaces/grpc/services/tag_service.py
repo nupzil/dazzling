@@ -2,31 +2,31 @@ from google.protobuf import empty_pb2
 from genproto.services.tag_service_pb2 import (
     CreateTagCommand as RpcCreateTagCommand,
     UpdateTagCommand as RpcUpdateTagCommand,
-    DeleteTagCommand as RpcDeleteTagCommand,
-    MergeTagCommand as RpcMergeTagCommand,
-    TagIdentifier as RpcTagIdentifier,
+    DeleteTagsCommand as RpcDeleteTagCommand,
+    MergeTagsCommand as RpcMergeTagsCommand,
+    ListTagRequest as RpcListTagRequest,
+    ListTagResponse as RpcListTagResponse,
 )
 from genproto.services import tag_service_pb2_grpc
 from application.contracts.commands import (
-    CreateTagCommand,
-    UpdateTagCommand,
-    DeleteTagCommand,
-    MergeTagCommand,
+  CreateTagCommand,
+  UpdateTagCommand,
+  DeleteTagsCommand,
+  MergeTagsCommand,
 )
+from application.contracts.queries import ListTagQuery
+from interfaces.grpc.services.tag_mappers import to_rpc_tags_response
 from core import Dispatcher
-from domain.value_objects.tag_identifier import TagIdentifier
-
-
-def to_tag_identifier(rpc_identifier: RpcTagIdentifier) -> TagIdentifier:
-    return TagIdentifier(
-        id=rpc_identifier.id if rpc_identifier.HasField("id") else None,
-        name=rpc_identifier.name if rpc_identifier.HasField("name") else None,
-    )
 
 
 class TagService(tag_service_pb2_grpc.TagServiceServicer):
-    def __init__(self, command_dispatcher: Dispatcher):
+    def __init__(self, command_dispatcher: Dispatcher, query_dispatcher: Dispatcher):
+        self.query_dispatcher = query_dispatcher
         self.command_dispatcher = command_dispatcher
+
+    async def ListTag(self, request: RpcListTagRequest, context) -> RpcListTagResponse:
+        result = await self.query_dispatcher.dispatch(ListTagQuery())
+        return RpcListTagResponse(tag=to_rpc_tags_response(result))
 
     async def CreateTag(self, request: RpcCreateTagCommand, context):
         command = CreateTagCommand(name=request.name)
@@ -34,24 +34,16 @@ class TagService(tag_service_pb2_grpc.TagServiceServicer):
         return empty_pb2.Empty()
 
     async def UpdateTag(self, request: RpcUpdateTagCommand, context):
-        command = UpdateTagCommand(
-            tag_identifier=to_tag_identifier(request.tag_identifier),
-            name=request.name,
-        )
+        command = UpdateTagCommand(tag_id=request.id, name=request.name)
         await self.command_dispatcher.dispatch(command)
         return empty_pb2.Empty()
 
-    async def DeleteTag(self, request: RpcDeleteTagCommand, context):
-        command = DeleteTagCommand(
-            tag_identifier=to_tag_identifier(request.tag_identifier),
-        )
+    async def DeleteTags(self, request: RpcDeleteTagCommand, context):
+        command = DeleteTagsCommand(tag_ids=request.tag_ids)
         await self.command_dispatcher.dispatch(command)
         return empty_pb2.Empty()
 
-    async def MergeTag(self, request: RpcMergeTagCommand, context):
-        command = MergeTagCommand(
-            target_tag_identifier=to_tag_identifier(request.target_tag_identifier),
-            source_tag_ids=list(request.source_tag_ids),
-        )
+    async def MergeTags(self, request: RpcMergeTagsCommand, context):
+        command = MergeTagsCommand(target_tag_id=request.target_id, source_tag_ids=request.source_ids)
         await self.command_dispatcher.dispatch(command)
         return empty_pb2.Empty()

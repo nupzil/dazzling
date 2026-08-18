@@ -2,12 +2,10 @@ syntax = "proto3";
 
 package dazzling.common.objects.v1;
 
-import "google/protobuf/any.proto";
-
-option swift_prefix = "";
+option swift_prefix = "PB";
 
 message EntityRef {
-  string id = 1;
+  int64 id = 1;
   string name = 2;
 }
 

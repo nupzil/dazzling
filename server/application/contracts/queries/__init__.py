@@ -7,6 +7,8 @@ from .media import (
     RandomVideoMediaFileQuery,
     RandomImageMediaQuery,
     RandomVideoMediaQuery,
+    MediaStatsQuery,
+    MediaLibraryStatisticsQuery,
 )
 from .core import (
     MediaSortField,
@@ -20,9 +22,9 @@ from .core import (
     VideoMediaQuery,
 )
 from .upload import UploadPresignQuery
-from .tag import TagQuery, MediaTagQuery
+from .tag import ListTagQuery, MediaTagQuery
 from .task import TaskQuery, TaskProgressQuery, SchedulerTaskQuery
-from .group import GroupQuery, GroupMediaQuery, GroupImageMediaQuery, GroupVideoMediaQuery
+from .group import ListGroupQuery, GroupMediaQuery, GroupImageMediaQuery, GroupVideoMediaQuery
 
 __all__ = [
     "RandomImageMediaFileQuery",
@@ -43,13 +45,15 @@ __all__ = [
     "VideoMediaSortOption",
     "VideoMediaQuery",
     "UploadPresignQuery",
-    "TagQuery",
+    "ListTagQuery",
     "MediaTagQuery",
     "TaskQuery",
+    "MediaStatsQuery",
     "TaskProgressQuery",
     "SchedulerTaskQuery",
-    "GroupQuery",
+    "ListGroupQuery",
     "GroupMediaQuery",
     "GroupImageMediaQuery",
     "GroupVideoMediaQuery",
+    "MediaLibraryStatisticsQuery",
 ]

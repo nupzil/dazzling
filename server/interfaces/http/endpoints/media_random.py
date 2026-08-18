@@ -5,7 +5,7 @@ from litestar.params import Parameter
 from typing import Optional, AsyncGenerator, Annotated
 
 from core import Dispatcher
-from infrastructure.config import ConfigManager, Configure
+from infrastructure.config import Configure
 from shared.exceptions import NotFoundError
 from interfaces.http.responses import VideoMediaResponse, ImageMediaResponse, ListResponse
 from application.contracts.queries import (
@@ -20,10 +20,7 @@ class MediaRandomController(Controller):
     path = "/random"
     tags = ["Random"]
 
-    @get(
-        "/images",
-        summary="随机一批图片",
-    )
+    @get("/images", summary="随机一批图片")
     async def get_random_images(
         self,
         query_dispatcher: Dispatcher,

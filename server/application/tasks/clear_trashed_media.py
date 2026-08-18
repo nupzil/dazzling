@@ -37,7 +37,7 @@ class ClearTrashedMediaTask(TaskHandlerProtocol):
                 stmt = (
                     update(Media)
                     .where(
-                        and_(Media.is_trashed == True, Media.trashed_at < thirty_days_ago, Media.deleted_at.is_(None))
+                        and_(Media.is_trashed.is_(True), Media.trashed_at < thirty_days_ago, Media.deleted_at.is_(None))
                     )
                     .values(deleted_at=func.now(), is_trashed=False)
                 )

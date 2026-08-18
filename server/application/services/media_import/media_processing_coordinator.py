@@ -7,7 +7,7 @@ from infrastructure.config import ConfigManager
 from infrastructure.redis.redis_lock import SimpleRedisLock
 from infrastructure.storage.oss import ObjectStorageSyncClient
 from infrastructure.media.similarity_engine import SimilarityService
-from infrastructure.persistence.repositories import ImportRepository
+from infrastructure.persistence.repositories import MediaImportRepository, TaskRepository
 from infrastructure.persistence.unit_of_work import SyncUnitOfWorkFactory
 from domain.services.import_service import MediaImportTaskProcessService
 from infrastructure.workers.thread_manager import ThreadWorkerManager, Worker
@@ -37,10 +37,10 @@ class MediaProcessingCoordinator:
             max_workers=max_workers,
             idle_timeout=config_manager.get_config().import_thread_idle_exit_time,
         )
-        self.lock_mgr = SimpleRedisLock(redis=redis_sync, lock_prefix="import_lock", default_timeout=60 * 60 * 4)
+        self.lock_mgr = SimpleRedisLock(redis=redis_sync, lock_prefix="import_lock", default_timeout=60 * 60 * 1)
 
     def worker_factory(self, worker_id: int) -> Worker:
-        import_repo = ImportRepository(uow_factory=self.sync_unit_of_work_factory)
+        import_repo = MediaImportRepository(uow_factory=self.sync_unit_of_work_factory)
         upload_service = MediaImportTaskProcessService(
             idgen=self.idgen,
             import_repo=import_repo,
@@ -50,12 +50,13 @@ class MediaProcessingCoordinator:
             object_storage_sync_client=self.object_storage_sync_client,
         )
         return MediaTaskProcessor(
-            repo=import_repo,
             worker_id=worker_id,
             lock_mgr=self.lock_mgr,
+            media_import_repo=import_repo,
             upload_service=upload_service,
             config_manager=self.config_manager,
             object_storage_sync_client=self.object_storage_sync_client,
+            task_repo=TaskRepository(uow_factory=self.sync_unit_of_work_factory),
         )
 
     def start(self):

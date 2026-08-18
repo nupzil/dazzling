@@ -30,9 +30,12 @@ class GroupResult(BaseModel):
 class GroupStatsResult(BaseModel):
     id: int = Field(..., description="自增ID")
     name: str = Field(..., description="分组名称")
-    cover_url: str = Field(..., description="相册封面")
+    position: int = Field(..., description="分组排序字段")
+    cover_id: Optional[int] = Field(..., description="相册封面ID")
+    cover_url: Optional[str] = Field(..., description="相册封面图片")
     description: str = Field(..., description="分组描述")
     created_at: datetime = Field(..., description="创建时间")
+    updated_at: datetime = Field(..., description="更新时间")
 
     image_count: int = Field(..., description="包含的图片数目")
     video_count: int = Field(..., description="包含的视频数目")

@@ -2,7 +2,7 @@ syntax = "proto3";
 
 package dazzling.common.enums.v1;
 
-option swift_prefix = "";
+option swift_prefix = "PB";
 
 enum MediaType {
   MEDIA_TYPE_UNSPECIFIED = 0;

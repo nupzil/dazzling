@@ -3,7 +3,7 @@ from litestar.params import Body
 from litestar import post, Controller
 
 from core import Dispatcher
-from interfaces.http.requests.media_upload import UploadMediaRequest, UploadPresignRequest
+from interfaces.http.requests.admin import UploadMediaRequest, UploadPresignRequest
 from interfaces.http.responses import UploadPresignResponse
 
 

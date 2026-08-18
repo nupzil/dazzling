@@ -2,7 +2,7 @@ import logging
 from pathlib import Path
 from dataclasses import dataclass
 from sqlalchemy import select, delete
-from datetime import datetime, timedelta
+from datetime import timedelta
 from sqlalchemy.ext.asyncio import AsyncSession
 from apscheduler.triggers.date import DateTrigger
 from apscheduler.triggers.interval import IntervalTrigger

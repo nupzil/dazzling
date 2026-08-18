@@ -1,6 +1,6 @@
 from typing import Annotated, Optional
 from litestar.params import Body, Parameter
-from litestar import get, put, patch, post, Controller, delete
+from litestar import get, put, patch, post, Controller
 
 from application.contracts.queries.core import MediaDetailQuery
 from application.contracts.queries.media import UntaggedMediaQuery
@@ -11,14 +11,11 @@ from interfaces.http.requests.media import (
     MediaRequest,
     ImageMediaRequest,
     VideoMediaRequest,
-    RemoveTagsFromMediaRequest,
-    AddTagsToMediaRequest,
-    SetTagsToMediaRequest,
-    UpdateMediaRequest,
-    DeleteMediaRequest,
-    SetGroupsToMediaRequest,
-    AddTagsToMediasRequest,
-    AddGroupsToMediasRequest,
+    SetMediaTagsRequest,
+    UpdateMediaBasicInfoRequest,
+    SetMediaGroupsRequest,
+    AttachTagsToMediaRequest,
+    AddMediaToGroupsRequest,
     MoveMediaBetweenTagsRequest,
     MoveMediaBetweenGroupsRequest,
 )
@@ -81,18 +78,12 @@ class MediaController(Controller):
         result = await query_dispatcher.dispatch(MediaTagQuery(media_id=media_id))
         return TagListResponse.from_result(result)
 
-    @delete("/", summary="删除图片（真的删除，不是移动到回收站哦）", status_code=204)
-    async def real_delete_media_by_id(
-        self, command_dispatcher: Dispatcher, data: Annotated[DeleteMediaRequest, Body()]
-    ) -> None:
-        await command_dispatcher.dispatch(data.into())
-
     @patch("/{media_id:int}", summary="修改媒体信息", status_code=204)
     async def update_media(
         self,
         media_id: int,
         command_dispatcher: Dispatcher,
-        data: Annotated[UpdateMediaRequest, Body()],
+        data: Annotated[UpdateMediaBasicInfoRequest, Body()],
     ) -> None:
         await command_dispatcher.dispatch(data.into(media_id))
 
@@ -101,25 +92,7 @@ class MediaController(Controller):
         self,
         media_id: int,
         command_dispatcher: Dispatcher,
-        data: Annotated[SetTagsToMediaRequest, Body()],
-    ) -> None:
-        await command_dispatcher.dispatch(data.into(media_id))
-
-    @patch("/{media_id:int}/tags/add", summary="为媒体添加标签", status_code=204)
-    async def add_media_tags(
-        self,
-        media_id: int,
-        command_dispatcher: Dispatcher,
-        data: Annotated[AddTagsToMediaRequest, Body()],
-    ) -> None:
-        await command_dispatcher.dispatch(data.into(media_id))
-
-    @patch("/{media_id:int}/tags/remove", summary="从媒体删除标签", status_code=204)
-    async def remove_media_tags(
-        self,
-        media_id: int,
-        command_dispatcher: Dispatcher,
-        data: Annotated[RemoveTagsFromMediaRequest, Body()],
+        data: Annotated[SetMediaTagsRequest, Body()],
     ) -> None:
         await command_dispatcher.dispatch(data.into(media_id))
 
@@ -128,19 +101,19 @@ class MediaController(Controller):
         self,
         media_id: int,
         command_dispatcher: Dispatcher,
-        data: Annotated[SetGroupsToMediaRequest, Body()],
+        data: Annotated[SetMediaGroupsRequest, Body()],
     ) -> None:
         await command_dispatcher.dispatch(data.into(media_id))
 
     @patch("/tags/add", summary="批量添加标签", status_code=204)
     async def bulk_add_tags(
-        self, command_dispatcher: Dispatcher, data: Annotated[AddTagsToMediasRequest, Body()]
+        self, command_dispatcher: Dispatcher, data: Annotated[AttachTagsToMediaRequest, Body()]
     ) -> None:
         await command_dispatcher.dispatch(data.into())
 
     @patch("/groups/add", summary="批量添加分组", status_code=204)
     async def bulk_add_groups(
-        self, command_dispatcher: Dispatcher, data: Annotated[AddGroupsToMediasRequest, Body()]
+        self, command_dispatcher: Dispatcher, data: Annotated[AddMediaToGroupsRequest, Body()]
     ) -> None:
         await command_dispatcher.dispatch(data.into())
 

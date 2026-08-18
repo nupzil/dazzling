@@ -10,7 +10,7 @@ from .media import (
     VideoMediaResult,
     MediaCluster,
 )
-from .statistics import MediaStatsResult
+from .statistics import MediaStatsResult, MediaLibraryStatisticsResult, MediaCategoryStats
 from .wapper import (
     TagListResult,
     TaskListResult,
@@ -50,4 +50,7 @@ __all__ = [
     "TagStatsResult",
     "GroupStatsResult",
     "MediaCluster",
+    "MediaLibraryStatisticsResult",
+    "MediaCategoryStats",
+    "MediaTimelineResult",
 ]

@@ -3,18 +3,18 @@ from typing import List, Any
 from sqlalchemy import select, text
 from dataclasses import dataclass
 
-from application.contracts.queries import TagQuery
+from application.contracts.queries import ListTagQuery
 from core import register_query_handler, HandlerProtocol
 from application.contracts.results import TagStatsResult
 from infrastructure.persistence.unit_of_work import UnitOfWorkFactory
 
 
-@register_query_handler(TagQuery)
+@register_query_handler(ListTagQuery)
 @dataclass
 class TagStatsQueryHandler(HandlerProtocol):
     unit_of_work_factory: UnitOfWorkFactory
 
-    async def handle(self, query: TagQuery) -> list[TagStatsResult]:
+    async def handle(self, query: ListTagQuery) -> list[TagStatsResult]:
         async with self.unit_of_work_factory.create() as uow:
             sql = dedent(
                 """

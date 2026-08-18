@@ -86,3 +86,19 @@ class MediaStatsResult2(BaseModel):
 
     video_size_distribution: List[DataBucket] = Field(..., description="视频文件大小分布（对数桶）")
     video_duration_distribution: List[DataBucket] = Field(..., description="视频时长分布（对数桶）")
+
+
+class MediaCategoryStats(BaseModel):
+    count: int = Field(..., description="数目")
+    total_size: int = Field(..., description="占用磁盘空间大小 bit")
+
+
+class MediaLibraryStatisticsResult(BaseModel):
+
+    images: MediaCategoryStats = Field(..., description="全部图片的占用数据")
+    videos: MediaCategoryStats = Field(..., description="全部视频的占用数据")
+
+    trash_count: int = Field(..., description="回收站媒体数目")
+    untagged_count: int = Field(..., description="未设置标签的媒体数目")
+    favorite_count: int = Field(..., description="个人收藏中的媒体数目")
+    total_library_size: int = Field(..., description="全部媒体占据的磁盘空间大小")

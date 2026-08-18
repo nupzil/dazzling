@@ -55,3 +55,11 @@ class FavoriteMediaQuery(BaseModel):
 class UntaggedMediaQuery(BaseModel):
     last_id: int = Field(..., description="cursor")
     limit: conint(ge=10, le=50) = Field(default=10, description="随机返回的媒体数量，范围为 10 到 50")
+
+
+class MediaStatsQuery(BaseModel):
+    pass
+
+
+class MediaLibraryStatisticsQuery(BaseModel):
+    pass

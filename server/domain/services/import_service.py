@@ -3,7 +3,7 @@ from infrastructure.config import ConfigManager
 from shared.exceptions import AlreadyExistsError, BaseAppError
 from infrastructure.media.tools.image.hashing import get_sha1
 from infrastructure.storage.oss import ObjectStorageSyncClient
-from infrastructure.persistence.repositories import ImportRepository
+from infrastructure.persistence.repositories import MediaImportRepository
 from infrastructure.media.similarity_engine import SimilarityService
 from domain.value_objects.supported_media_type import SupportedMediaType
 from domain.services.media_import import ImageProcessor, VideoProcessor
@@ -15,7 +15,7 @@ class MediaImportTaskProcessService:
         self,
         idgen: IDGen,
         config_manager: ConfigManager,
-        import_repo: ImportRepository,
+        import_repo: MediaImportRepository,
         similarity_service: SimilarityService,
         object_storage_sync_client: ObjectStorageSyncClient,
     ):
@@ -53,7 +53,7 @@ class MediaImportTaskProcessService:
         sha1 = get_sha1(mimetype.file_path)
         # FIXME 拦截效果不好，不少内容比较相似但是是时间信息的不同，甚至字节数都一样的文件，会跳过这里
         # 会被 cover 那里拦截，但是这样导入错误需要关注了
-        if self.import_repo.contains_by_sha1(sha1_hash=sha1):
+        if self.import_repo.exists_by_sha1(sha1_hash=sha1):
             raise AlreadyExistsError(
                 message="需要导入的媒体已存在！",
                 details={

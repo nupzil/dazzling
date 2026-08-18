@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Optional
 
-from sqlalchemy import Column, BigInteger, func, String, Boolean, DateTime
+from sqlalchemy import Column, BigInteger, func, String, Boolean, DateTime, Index, text
 from sqlalchemy.orm import relationship
 from infrastructure.persistence.database import Base
 from infrastructure.persistence.helper.enum_type import EnumType
@@ -15,10 +15,11 @@ class Media(Base):
     id: int = Column(BigInteger, primary_key=True, comment="全局唯一ID")
     type: MediaType = Column(EnumType(MediaType), nullable=False, comment="媒体类型")
     content_id: int = Column(BigInteger, nullable=False, comment="具体媒体ID(图像ID/视频ID)")
-    description: str = Column(String(512), default="", comment="媒体描述")
+    description: str = Column(String(512), server_default="", comment="媒体描述")
+    file_size: int = Column(BigInteger, nullable=False, comment="文件大小, 方便查询冗余字段")
 
-    is_trashed: bool = Column(Boolean, default=False, comment="是否被放入回收站")
-    is_favorite: bool = Column(Boolean, default=False, comment="是否被收藏")
+    is_trashed: bool = Column(Boolean, default=False, nullable=False, server_default=text("FALSE"), comment="是否被放入回收站")
+    is_favorite: bool = Column(Boolean, default=False, nullable=False, server_default=text("FALSE"), comment="是否被收藏")
 
     created_at: datetime = Column(DateTime(timezone=True), server_default=func.now(), comment="创建时间")
     updated_at: datetime = Column(
@@ -40,8 +41,35 @@ class Media(Base):
     image = relationship("Image", primaryjoin="Media.content_id == foreign(Image.id)", uselist=False)
     video = relationship("Video", primaryjoin="Media.content_id == foreign(Video.id)", uselist=False)
 
+    __table_args__ = (
+        # 1. 默认排序索引 (Scene.DEFAULT)
+        Index(
+            "idx_media_default_sort",
+            "created_at", "id",
+            postgresql_where=(deleted_at == None) & (is_trashed == False)
+        ),
+        # 2. 收藏夹部分索引 (Scene.FAVORITE)
+        Index(
+            "idx_media_favorite_sort",
+            "favorite_at",
+            postgresql_where=(deleted_at == None) & (is_trashed == False) & (is_favorite == True)
+        ),
+        # 3. 回收站部分索引 (Scene.TRASH)
+        Index(
+            "idx_media_trash_sort",
+            "trashed_at",
+            postgresql_where=(deleted_at == None) & (is_trashed == True)
+        ),
+        # 4. 文件大小索引
+        Index(
+            "idx_media_size_sort",
+            "file_size",
+            postgresql_where=(deleted_at == None) & (is_trashed == False)
+        ),
+    )
+
     @classmethod
-    def create(cls, *, id: int, type: MediaType, content_id: int) -> "Media":
+    def create(cls, *, id: int, type: MediaType, content_id: int, file_size: int) -> "Media":
         data = locals()
         data.pop("cls")
         return cls(**data)
@@ -54,6 +82,7 @@ class Media(Base):
             is_trashed=entity.is_trashed,
             is_favorite=entity.is_favorite,
             content_id=entity.content_id,
+            file_size=entity.file_size,
             created_at=entity.created_at,
             updated_at=entity.updated_at,
             trashed_at=entity.trashed_at,
@@ -69,6 +98,7 @@ class Media(Base):
             is_trashed=self.is_trashed,
             is_favorite=self.is_favorite,
             content_id=self.content_id,
+            file_size=self.file_size,
             created_at=self.created_at,
             updated_at=self.updated_at,
             description=self.description,

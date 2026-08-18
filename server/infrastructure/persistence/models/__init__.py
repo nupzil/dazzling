@@ -10,6 +10,7 @@ from .media_group import MediaGroupAssociation
 from .video_feature import VideoFeature, VideoFrameFeature
 from .similarity_cluster import SimilarityCluster, SimilarityClusterMember
 from .import_task_error import ImportTaskError
+from .media_stats import MediaSignals
 
 __all__ = [
     "Image",
@@ -24,6 +25,7 @@ __all__ = [
     "MediaGroupAssociation",
     "ImportTaskError",
     "Task",
+    "MediaSignals",
     "SimilarityCluster",
     "SimilarityClusterMember",
 ]

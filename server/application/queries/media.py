@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 from textwrap import dedent
-from sqlalchemy import select
+from sqlalchemy import select, tuple_
 from sqlalchemy.orm import selectinload
 from typing import cast
 
@@ -221,24 +221,24 @@ class GroupMediasQueryHandler(BaseMediaQueryService, HandlerProtocol):
                             CAST(:min_created_at AS TIMESTAMP) AS p_min_created_at,
                             CAST(:max_created_at AS TIMESTAMP) AS p_max_created_at
                     )
-                    SELECT DISTINCT m.id, mg.position, mg.media_id 
+                    SELECT DISTINCT m.id, mg.position, mg.media_id
                     FROM medias m
                     JOIN params p ON TRUE
                     INNER JOIN media_groups mg on m.id = mg.media_id
                     WHERE
-                        mg.group_id = p.p_group_id 
-                        AND m.is_trashed = FALSE 
+                        mg.group_id = p.p_group_id
+                        AND m.is_trashed = FALSE
                         AND (p.p_media_types IS NULL OR m.type = ANY(p.p_media_types))
                         AND (
                             p.p_tag_ids IS NULL OR array_length(p.p_tag_ids, 1) = 0 OR (
-                                SELECT COUNT(DISTINCT mt.tag_id) 
+                                SELECT COUNT(DISTINCT mt.tag_id)
                                 FROM media_tags mt
                                 WHERE mt.media_id = m.id AND mt.tag_id = ANY(p.p_tag_ids)
                             ) = array_length(p.p_tag_ids, 1)
                         )
                         AND (p.p_min_created_at IS NULL OR m.created_at >= p.p_min_created_at)
                         AND (p.p_max_created_at IS NULL OR m.created_at <= p.p_max_created_at)
-                    ORDER BY mg.position DESC 
+                    ORDER BY mg.position DESC
                     OFFSET :offset
                     LIMIT :limit
                     """
@@ -271,8 +271,8 @@ class UntaggedMediaQueryHandler(BaseMediaQueryService, HandlerProtocol):
         async with self.unit_of_work_factory.create() as uow:
             list_sql = dedent(
                 f"""
-                SELECT m.id 
-                FROM medias m 
+                SELECT m.id
+                FROM medias m
                 LEFT JOIN media_tags mt ON mt.media_id = m.id
                 WHERE 1=1
                     AND mt.media_id IS NULL

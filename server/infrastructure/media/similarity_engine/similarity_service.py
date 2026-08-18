@@ -15,11 +15,9 @@ from infrastructure.media.similarity_engine.similarity_cluster import (
 )
 from infrastructure.persistence.models.similarity_cluster import SimilarityCluster, SimilarityClusterMember
 from shared import constants
-from infrastructure.persistence.repositories import ImageRepository, VideoRepository
+from infrastructure.persistence.repositories import MediaFeatureRepository
 from infrastructure.persistence.unit_of_work import UnitOfWorkFactory
 from infrastructure.media.similarity_engine.extractor_service import FeatureExtractorService
-from infrastructure.persistence.repositories.image_repository import ImageFeatureResult
-from infrastructure.persistence.repositories.video_repository import VideoFeatureResult
 from infrastructure.media.similarity_engine.index.interfaces import SimilarityResult
 from infrastructure.media.similarity_engine.index.faiss_index import FaissIndexService
 from infrastructure.media.similarity_engine.index.faiss_phash_index import FaissPhashIndexService
@@ -34,6 +32,7 @@ class SimilarityService:
         self.resnet_dimension = 2048
         self._uow_factory = uow_factory
         self.vgg_dimension = constants.VGG_FEATURE_DIM
+        self.media_feature_repo = MediaFeatureRepository()
 
         # 图片相关
         self._image_vgg_index = FaissIndexService(dim=self.vgg_dimension)
@@ -59,9 +58,7 @@ class SimilarityService:
                 hash_items: List[Tuple[int, str]] = []
                 vgg_vecs_with_ids: List[Tuple[int, np.ndarray]] = []
                 resnet_vecs_with_ids: List[Tuple[int, np.ndarray]] = []
-                async for row in ImageRepository.stream_query_image_features(
-                    session=uow.session
-                ):  # type:ImageFeatureResult
+                async for row in self.media_feature_repo.stream_image_features(session=uow.session):
                     hash_items.append((row.media_id, row.phash))
                     vgg_vecs_with_ids.append((row.media_id, np.array(row.vgg_vec, dtype=np.float32)))
                     resnet_vecs_with_ids.append((row.media_id, np.array(row.resnet_vec, dtype=np.float32)))
@@ -73,9 +70,7 @@ class SimilarityService:
                 hash_items: List[Tuple[int, str]] = []
                 vgg_vecs_with_ids: List[Tuple[int, np.ndarray]] = []
                 resnet_vecs_with_ids: List[Tuple[int, np.ndarray]] = []
-                async for row in VideoRepository.stream_query_video_features(
-                    session=uow.session
-                ):  # type:VideoFeatureResult
+                async for row in self.media_feature_repo.stream_video_features(session=uow.session):
                     hash_items.append((row.media_id, row.phash))
                     vgg_vecs_with_ids.append((row.media_id, np.array(row.vgg_vec, dtype=np.float32)))
                     resnet_vecs_with_ids.append((row.media_id, np.array(row.resnet_vec, dtype=np.float32)))
@@ -175,9 +170,7 @@ class SimilarityService:
             phash_sources: List[Tuple[int, str]] = []
             vgg_sources: List[Tuple[int, np.ndarray]] = []
             resnet_sources: List[Tuple[int, np.ndarray]] = []
-            async for row in ImageRepository.stream_query_image_features(
-                session=uow.session
-            ):  # type:ImageFeatureResult
+            async for row in self.media_feature_repo.stream_image_features(session=uow.session):
                 phash_sources.append((row.media_id, row.phash))
                 vgg_sources.append((row.media_id, np.array(row.vgg_vec, dtype=np.float32)))
                 resnet_sources.append((row.media_id, np.array(row.resnet_vec, dtype=np.float32)))
@@ -230,9 +223,7 @@ class SimilarityService:
             phash_sources: List[Tuple[int, str]] = []
             vgg_sources: List[Tuple[int, np.ndarray]] = []
             resnet_sources: List[Tuple[int, np.ndarray]] = []
-            async for row in VideoRepository.stream_query_video_features(
-                session=uow.session
-            ):  # type:VideoFeatureResult
+            async for row in self.media_feature_repo.stream_video_features(session=uow.session):
                 phash_sources.append((row.media_id, row.phash))
                 vgg_sources.append((row.media_id, np.array(row.vgg_vec, dtype=np.float32)))
                 resnet_sources.append((row.media_id, np.array(row.resnet_vec, dtype=np.float32)))
